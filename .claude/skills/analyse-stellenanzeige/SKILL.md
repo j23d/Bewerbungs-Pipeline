@@ -21,6 +21,12 @@ Lies die Stellenanzeige sorgfältig und extrahiere strukturiert:
 
 Erfinde keine Anforderungen. Nur was in der Anzeige steht.
 
+Die Abschnitte `## Must-haves` und `## Keywords (ATS)` liest `ats_check.py`
+maschinell: je Must-have eine Aufzählungszeile; Keywords als Aufzählung, mehrere pro
+Zeile kommagetrennt. Schrägstriche in Begriffen (z. B. `CI/CD`) bleiben erhalten.
+Firmenname, Adresse und Ansprechpartner unter „Eckdaten" so vollständig wie in der
+Anzeige angegeben (Stufe 4 braucht sie für die Kopfdaten).
+
 ## Ausgabeformat (`01_analyse.md`)
 ```markdown
 # Analyse der Stellenanzeige

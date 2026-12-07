@@ -23,9 +23,14 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 
 ## Datenquellen (lokal, kein MCP)
 - **Masterprofil:** `./profil/lebenslauf.docx` — gesicherte Fakten, Erfahrungen, Skills.
-- **Ergänzungen:** `./profil/ergaenzungen.docx` — automatisch fortgeschriebene
-  Antworten aus früheren Lücken-Dialogen.
-- **Nachweise:** `./profil/nachweise/*.pdf` — Zeugnisse, Zertifikate.
+- **Ergänzungen:** `./profil/ergaenzungen.docx` — fortgeschriebene, vom Menschen
+  bestätigte Antworten aus früheren Lücken-Dialogen.
+- **Nachweise:** `./profil/nachweise/*.pdf` — Zeugnisse, Zertifikate. Gescannte PDFs
+  werden per OCR gelesen; solche Belege sind mit „(OCR)" markiert, weil OCR Zahlen
+  und Daten falsch lesen kann.
+- **Profil-Snapshot:** `runs/<lauf>/profil_text.md` — Textfassung aller drei Quellen,
+  erzeugt von `profil_snapshot.py` bei Laufstart und erneut nach Stufe 3. Stufen 2,
+  4 und 5 lesen **nur** den Snapshot.
 - **DOCX-Vorlagen:** `./vorlagen/anschreiben.dotx`, `./vorlagen/lebenslauf.dotx`
   — nur Layout/Struktur, werden erst beim Rendern (Stufe 6) gebraucht.
 - **Stellenanzeige:** Trigger pro Lauf, als Argument übergeben
@@ -35,36 +40,53 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 - Arbeitsverzeichnis pro Lauf: `./runs/<YYYY-MM-DD-HHMM>-<firma>/`
 - Finale Dateien: `anschreiben_<firma>.docx` und `lebenslauf_<firma>.docx`
 - `<firma>` wird kleingeschrieben, ohne Leer-/Sonderzeichen (z. B. `acme-gmbh`).
+- Hilfsskripte laufen mit `uv run .claude/scripts/<skript>.py` (Abhängigkeiten in
+  `pyproject.toml`).
 
 ## Pipeline-Reihenfolge
+0. **Setup** → Run-Verzeichnis, `stellenanzeige.txt`, `profil_text.md`
 1. **Analyse der Stellenanzeige** → `01_analyse.md`
    (Must-haves, Nice-to-haves, Keywords, Ton)
 2. **Profilabgleich** → `02_abgleich.md`
-   (Stärken & Lücken explizit)
+   (Stärken & Lücken explizit, belegte Keywords)
 3. **Lücken-Dialog (Human Input)** → `03_dialog.md`
-   (sokratische Fragen; Antworten werden nach `profil/ergaenzungen.docx` zurückgeschrieben)
+   (sokratische Fragen; jede Formulierung wird vor dem Rückschreiben nach
+   `profil/ergaenzungen.docx` vom Menschen bestätigt; danach Snapshot neu erzeugen)
 4. **Erstellung** → `04_entwurf.md`
-   (Anschreiben + Lebenslauf-Inhalt, keyword-orientiert, wahrheitstreu)
-5. **Qualitätsprüfung** → `05_qa.json`
-   (durch separaten, isolierten Subagenten `qa-reviewer`)
+   (YAML-Kopfdaten + Anschreiben-Text + Lebenslauf-Inhalt + Quellen;
+   keyword-orientiert, wahrheitstreu)
+5. **Qualitätsprüfung** → `05_keywords.json`, `05_qa_<n>.json`, `05_qa.json`
+   (gemessene Keyword-Abdeckung per `ats_check.py --modus entwurf`; inhaltliche
+   Prüfung durch isolierten Subagenten `qa-reviewer`; gespeichert über
+   `qa_speichern.py`, das die Regeln durchsetzt)
 6. **Output DOCX** → finale Dateien im Run-Verzeichnis
-5b. **ATS-Check** → `05b_ats.json` + `ats_extrakt.txt`
-   (ATS-Simulator; läuft **nach** Stufe 6, weil er die fertigen DOCX zurückliest;
-   misst überprüfbar die Keyword-Abdeckung und meldet Parsing-Probleme)
+7. **ATS-Parsing-Check** → `07_ats.json` + `ats_extrakt.txt`
+   (liest die fertigen DOCX zurück, misst Abdeckung, meldet Parsing-Probleme)
 
 ## Kontrollfluss
 - **Rücksprung-Schleife 5→4:** Fällt die QA durch (`bestanden: false`), geht es
-  mit den QA-Findings zurück zu Stufe 4. Maximal **3 Iterationen**, danach Stop
-  mit Bericht an den Menschen.
+  mit den Findings aus `05_qa.json` zurück zu Stufe 4. Maximal **3** nicht
+  bestandene Runden (`qa_speichern.py` zählt anhand von `05_qa_<n>.json`), danach
+  Stop mit Bericht an den Menschen.
+- **Keyword-Findings:** Nur ein Keyword, das laut `02_abgleich.md` belegt ist und im
+  Entwurf fehlt, löst die Schleife aus. Unbelegte fehlende Keywords sind reine Info
+  für den Menschen und werden **nie** ergänzt.
 - **Wiederaufnahme:** Nach jeder Stufe wird der Zwischenstand als Datei im
-  Run-Verzeichnis persistiert. Ein nach der Human-Wartezeit (Stufe 3 oder
-  Freigabe) unterbrochener Lauf kann anhand der vorhandenen Dateien fortgesetzt werden.
-- **Human-in-the-Loop:** Nach bestandener QA hält der Orchestrator an und legt die
-  Entwürfe zur Prüfung/Freigabe/Änderung vor. Ohne ausdrückliche Freigabe läuft
-  Stufe 6 nicht. Ein Quality-Gate-Hook erzwingt dies zusätzlich technisch.
-- **ATS-Check (Stufe 5b, Warnung-und-Freigabe):** Nach dem Rendering prüft der
-  ATS-Simulator die fertigen DOCX und misst die Keyword-Abdeckung. Dies ist **kein
-  hartes Gate** – ein Score unter Schwelle oder Parsing-Warnungen führen zu einer
-  deutlichen Warnung, die der Mensch bewusst übersteuern kann. ATS-Optimierung
-  bedeutet ausschließlich, Wahres maschinenlesbar/relevant darzustellen, niemals
-  Täuschung (kein versteckter Text, keine erfundenen Keywords).
+  Run-Verzeichnis persistiert. Ein unterbrochener Lauf wird anhand der vorhandenen
+  Dateien fortgesetzt.
+- **Human-in-the-Loop / Freigabe:** Nach bestandener QA hält der Orchestrator an und
+  legt Entwurf, QA-Bericht, fehlende Keywords und alle nur per OCR belegten
+  Aussagen vor. Der Mensch gibt frei, indem er im Chat **`Freigabe`** (oder
+  `Freigabe <firma>`) tippt. Ein `UserPromptSubmit`-Hook schreibt daraufhin
+  `freigabe.txt` mit dem SHA-256 von `04_entwurf.md`. **Claude schreibt diese Datei
+  nie selbst** und fasst sie nicht per Bash an. Jede spätere Änderung am Entwurf
+  macht QA und Freigabe ungültig.
+- **Quality-Gate:** Stufe 6 läuft nur, wenn QA und Freigabe zum aktuellen Entwurf
+  passen. Erzwungen durch den Hook `quality_gate.py` (Write/Edit/Bash) **und**
+  zusätzlich durch `render_docx.py` selbst. `05_qa*.json` entsteht nur über
+  `qa_speichern.py`.
+- **ATS-Parsing-Check (Stufe 7, Warnung-und-Freigabe):** kein hartes Gate. Ein
+  Score unter Schwelle oder Parsing-Warnungen führen zu einer deutlichen Warnung,
+  die der Mensch bewusst übersteuern kann. ATS-Optimierung bedeutet ausschließlich,
+  Wahres maschinenlesbar/relevant darzustellen, niemals Täuschung (kein versteckter
+  Text, keine erfundenen Keywords).
