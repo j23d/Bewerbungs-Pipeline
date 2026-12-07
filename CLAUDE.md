@@ -6,6 +6,9 @@ Dieses Projekt ist eine agentische Pipeline zur Erstellung von Bewerbungsunterla
 ## Sprache
 Alle Ausgaben, Zwischenstände, Fragen und finalen Dokumente sind auf **Deutsch**.
 
+**Ausnahme Git:** Commit-Messages, Branch-Namen (z. B. `feature/pipeline-hardening`),
+Tag-Namen sowie PR-Titel und -Beschreibungen sind immer auf **Englisch**.
+
 ## Wahrheitstreue-Regel (HART, nicht verhandelbar)
 Es werden **NIEMALS** Qualifikationen, Erfahrungen, Zahlen, Titel, Zeiträume oder
 Kompetenzen erfunden, geschätzt oder „plausibel ergänzt".
