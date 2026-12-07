@@ -3,13 +3,18 @@
 profil/ergaenzungen.docx zurueck, damit dieselbe Luecke kuenftig nicht erneut
 abgefragt wird.
 
+Nur aufrufen, NACHDEM der Mensch die konkrete Formulierung bestaetigt hat
+(--bestaetigt ist Pflicht und dokumentiert genau das).
+
 Aufruf:
-  python .claude/scripts/append_ergaenzung.py \
+  uv run .claude/scripts/append_ergaenzung.py \
     --datum 2026-07-01 --lauf runs/2026-07-01-1200-acme \
-    --frage "..." --antwort "..."
+    --frage "..." --antwort "<vom Menschen bestaetigte Formulierung>" --bestaetigt
 """
 import argparse
 import os
+import sys
+
 from docx import Document
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -22,7 +27,12 @@ def main():
     p.add_argument("--lauf", required=True)
     p.add_argument("--frage", required=True)
     p.add_argument("--antwort", required=True)
+    p.add_argument("--bestaetigt", action="store_true",
+                   help="Mensch hat die Formulierung ausdruecklich bestaetigt")
     args = p.parse_args()
+    if not args.bestaetigt:
+        sys.exit("FEHLER: Formulierung erst vom Menschen bestaetigen lassen, "
+                 "dann mit --bestaetigt aufrufen.")
 
     doc = Document(ERG) if os.path.exists(ERG) else Document()
     doc.add_paragraph("")
