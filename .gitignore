@@ -11,6 +11,7 @@ profil/**
 # ... aber Struktur-/Hinweisdateien erlauben (keine PII):
 !profil/
 !profil/nachweise/
+!profil/lebenslauf/
 !profil/**/HINWEIS.md
 !profil/**/.gitkeep
 !profil/**/README.md

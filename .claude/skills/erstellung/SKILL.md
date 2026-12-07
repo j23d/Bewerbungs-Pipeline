@@ -22,7 +22,11 @@ Dialog stammen. **Nichts erfinden.** Offene Lücken werden nicht als Kompetenz
 behauptet. Im Zweifel: weglassen oder ehrlich als Entwicklungsfeld formulieren.
 
 ## Vorgehen
-1. **Kopfdaten** (Front-Matter): Absender und Kontakt aus dem Snapshot; Firmenname
+0. **Mehrere Lebenslauf-Versionen:** Bei Widersprüchen gilt die bestätigte Fassung
+   aus `ergaenzungen.docx`. Ungeklärte Widersprüche nicht auflösen: Punkt weglassen
+   oder zurück zu Stufe 3.
+1. **Kopfdaten** (Front-Matter): Absender und Kontakt aus dem Snapshot (neueste
+   Lebenslauf-Version, sofern nicht in den Ergänzungen anders geklärt); Firmenname
    und Adresse aus der Stellenanzeige (echter Name, nicht der Slug). Ansprechpartner
    **nur**, wenn in der Anzeige genannt; dann persönliche Anrede, sonst „Sehr geehrte
    Damen und Herren," (bzw. Du-Form, wenn die Anzeige duzt). Datum = heute,
@@ -81,7 +85,7 @@ Zweiter Absatz …
 …
 
 ## Quellen
-- „Aussage" → profil_text.md, Quelle: lebenslauf.docx
+- „Aussage" → profil_text.md, Quelle: lebenslauf/cv_2026.docx
 - „Aussage" → nachweise/zeugnis.pdf (OCR)
 
 ## Behobene QA-Findings (nur bei Rücksprung)

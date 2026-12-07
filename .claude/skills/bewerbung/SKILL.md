@@ -22,7 +22,8 @@ Alle Ausgaben auf Deutsch. Skripte immer mit `uv run` aus dem Projekt-Root start
    abrufen und Text sichern; bei Datei: hineinkopieren).
 5. Erzeuge den Profil-Snapshot:
    `uv run .claude/scripts/profil_snapshot.py --run <run>` → `profil_text.md`.
-   Exit 1 (Masterprofil fehlt): Lauf stoppen und den Menschen informieren.
+   Exit 1 (kein lesbarer Lebenslauf in `profil/lebenslauf/`): Lauf stoppen und den
+   Menschen informieren.
    Warnungen (z. B. Nachweis ohne Text) dem Menschen kurz melden.
 
 ### Wiederaufnahme-Prüfung

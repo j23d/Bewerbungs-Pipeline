@@ -14,7 +14,7 @@ Es werden **NIEMALS** Qualifikationen, Erfahrungen, Zahlen, Titel, Zeiträume od
 Kompetenzen erfunden, geschätzt oder „plausibel ergänzt".
 
 Jede einzelne Aussage im Anschreiben oder Lebenslauf **muss** ihre Quelle haben in:
-1. dem Masterprofil (`profil/lebenslauf.docx`) und den Ergänzungen
+1. dem Masterprofil (Lebenslauf-Versionen in `profil/lebenslauf/`) und den Ergänzungen
    (`profil/ergaenzungen.docx`), oder
 2. den Nachweisen (`profil/nachweise/*.pdf`), oder
 3. einer Antwort, die der Mensch im sokratischen Lücken-Dialog (Stufe 3)
@@ -25,7 +25,13 @@ benennen als eine unbelegte Behauptung aufstellen. Diese Regel steht über allen
 anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 
 ## Datenquellen (lokal, kein MCP)
-- **Masterprofil:** `./profil/lebenslauf.docx` — gesicherte Fakten, Erfahrungen, Skills.
+- **Masterprofil:** `./profil/lebenslauf/` — eine oder mehrere Lebenslauf-Versionen
+  (`.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`); der alte Ablageort
+  `./profil/lebenslauf.docx` wird weiter gelesen. Keine Version hat automatisch
+  Vorrang: **Widersprüche zwischen Versionen** (Zeiträume, Titel, Kontaktdaten …)
+  sind Lücken und werden im Lücken-Dialog geklärt; die bestätigte Fassung in
+  `ergaenzungen.docx` ist danach maßgeblich. Kontaktdaten ohne Widerspruch stammen
+  aus der neuesten Version.
 - **Ergänzungen:** `./profil/ergaenzungen.docx` — fortgeschriebene, vom Menschen
   bestätigte Antworten aus früheren Lücken-Dialogen.
 - **Nachweise:** `./profil/nachweise/*.pdf` — Zeugnisse, Zertifikate. Gescannte PDFs

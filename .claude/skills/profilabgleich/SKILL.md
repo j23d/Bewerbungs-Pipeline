@@ -24,6 +24,18 @@ Gehe jede Anforderung aus Stufe 1 durch und ordne sie einer Kategorie zu:
 
 Abschnitte mit „(KEIN TEXT - gilt nicht als Beleg)" belegen nichts.
 
+## Mehrere Lebenslauf-Versionen
+Enthält der Snapshot mehrere Lebenslauf-Versionen, vergleiche sie gezielt auf
+**Widersprüche**: abweichende Zeiträume, Jobtitel, Arbeitgeber, Abschlüsse, Noten,
+Kontaktdaten. Für jeden Widerspruch gilt:
+- Ist er in `ergaenzungen.docx` bereits geklärt, gilt diese Fassung, kein Eintrag.
+- Sonst: unter **„Widersprüche (für Stufe 3)"** aufführen, mit beiden Fassungen und
+  ihren Quellen. Ein betroffener Punkt zählt **nicht** als belegte Stärke, bis er
+  geklärt ist.
+- Keine Version eigenmächtig bevorzugen, auch nicht die neueste. Ausnahme:
+  Ergänzungen, die nur in einer Version vorkommen (z. B. neuer Job), sind kein
+  Widerspruch.
+
 **Wahrheitstreue-Regel:** Ein Punkt gilt nur als „belegt", wenn es tatsächlich eine
 Quelle gibt. Nichts wohlwollend als vorhanden markieren.
 
@@ -39,6 +51,9 @@ Quelle gibt. Nichts wohlwollend als vorhanden markieren.
 
 ## Lücken (für Stufe 3)
 - [Anforderung] — keine Deckung gefunden
+
+## Widersprüche (für Stufe 3)
+- [Thema] — „Fassung A" (lebenslauf/cv_2023.odt) vs. „Fassung B" (lebenslauf/cv_2026.docx)
 
 ## Keyword-Abdeckung
 - Abgedeckte Keywords: Keyword1, Keyword2, ...

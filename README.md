@@ -52,7 +52,8 @@ Keywords, kein weißer Text (fliegt bei modernen Rankern/HR auf).
 ```
 CLAUDE.md                     Projektkonstitution (Wahrheitstreue-Regel, Pfade, Ablauf)
 profil/
-  lebenslauf.docx             Masterprofil (Single Source of Truth)  ← ausfüllen
+  lebenslauf/                 Masterprofil: 1..n Lebenslauf-Versionen ← ablegen
+                              (.docx .odt .pages .pdf .txt .md)
   ergaenzungen.docx           automatisch fortgeschriebene Dialog-Antworten
   nachweise/*.pdf             Zeugnisse, Zertifikate                 ← ablegen
 vorlagen/
@@ -100,7 +101,11 @@ git config core.hooksPath .githooks      # PII-Wächter aktivieren
 ```
 
 - System: `python3` (für die Hooks, nur Standardbibliothek), `uv`, `tesseract`,
-  optional `pdftotext` (poppler-utils; sonst wird pypdf genutzt).
-- Vor dem ersten Lauf `profil/lebenslauf.docx` mit echten Fakten füllen und Nachweise
-  in `profil/nachweise/` ablegen.
+  LibreOffice (für `.pages`), optional `pdftotext` (poppler-utils; sonst pypdf).
+- Vor dem ersten Lauf Lebenslauf(e) in `profil/lebenslauf/` ablegen
+  (`.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`; mehrere Versionen erlaubt) und
+  Nachweise in `profil/nachweise/`. Widersprüche zwischen Versionen fragt die
+  Pipeline einmal ab und merkt sich die Antwort.
+- `.pages` wird über LibreOffice gelesen (`soffice`, Import über libetonyek); klappt
+  das nicht, nur das eingebettete Vorschau-PDF (Warnung, evtl. unvollständig).
 - Tests: `uv run pytest`

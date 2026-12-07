@@ -5,7 +5,8 @@ description: Stufe 3 der Bewerbungs-Pipeline (Human Input). Führt einen sokrati
 
 # Stufe 3: Lücken-Dialog (Human-in-the-Loop)
 
-Inputs: `02_abgleich.md` (Abschnitte „Teilweise gedeckt" und „Lücken").
+Inputs: `02_abgleich.md` (Abschnitte „Teilweise gedeckt", „Lücken" und
+„Widersprüche").
 Outputs: `03_dialog.md` (Frage-Antwort-Protokoll), Fortschreibung von
 `profil/ergaenzungen.docx` und ein neu erzeugter `profil_text.md`. Sprache: Deutsch.
 
@@ -20,6 +21,11 @@ Outputs: `03_dialog.md` (Frage-Antwort-Protokoll), Fortschreibung von
    „offen" markiert und im Anschreiben/Lebenslauf **nicht** behauptet.
 4. Frage bei vagen Antworten nach, bis die Aussage konkret und belegbar ist
    (Zahlen, Zeiträume, Kontext).
+5. **Widersprüche zwischen Lebenslauf-Versionen:** Nenne beide Fassungen mit Quelle
+   und frage, welche stimmt (oder ob beide falsch sind). Beispiel: „In cv_2023.odt
+   steht ‚Muster AG 2019–2022', in cv_2026.docx ‚2019–2023'. Was ist richtig?"
+   Die bestätigte Fassung wird wie jede Antwort zurückgeschrieben und gilt künftig
+   als maßgeblich.
 
 ## Bestätigen, dann rückschreiben (Pflicht)
 `ergaenzungen.docx` ist dauerhafte Faktenquelle für **alle** künftigen Läufe. Eine
