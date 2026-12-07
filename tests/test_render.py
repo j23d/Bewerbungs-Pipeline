@@ -154,3 +154,12 @@ def test_gruss_loest_keine_fusszeilen_warnung_aus(run_dir):
         _, riskant, warnungen = ats_check.extrahiere(str(run_dir / f"{name}_beispiel-gmbh.docx"))
         assert not any("Kopf-/Fusszeile" in w for w in warnungen), name
         assert "Live Long" not in riskant
+
+
+def test_vorlagen_sind_a4(run_dir):
+    setze_qa(run_dir)
+    setze_freigabe(run_dir)
+    assert rd.main(args(run_dir)) == 0
+    for name in ("anschreiben", "lebenslauf"):
+        sec = Document(str(run_dir / f"{name}_beispiel-gmbh.docx")).sections[0]
+        assert (round(sec.page_width.mm), round(sec.page_height.mm)) == (210, 297), name
