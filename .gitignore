@@ -12,6 +12,7 @@ profil/**
 !profil/
 !profil/nachweise/
 !profil/lebenslauf/
+!profil/Bilder/
 !profil/**/HINWEIS.md
 !profil/**/.gitkeep
 !profil/**/README.md

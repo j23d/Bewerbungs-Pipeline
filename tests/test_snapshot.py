@@ -205,3 +205,56 @@ def test_nur_unlesbare_lebenslaeufe(tmp_path, run_dir):
     (p / "lebenslauf").mkdir(parents=True)
     (p / "lebenslauf" / "leer.txt").write_text("   ", encoding="utf-8")
     assert ps.main(["--run", str(run_dir), "--profil", str(p)]) == 1
+
+
+# ----------------------------- LaTeX --------------------------------------- #
+TEX = r"""\documentclass{moderncv}
+% \cventry{2010--2012}{Alter Job}{Verworfen GmbH}{}{}{}
+\name{Erika}{Musterfrau}
+\email{erika@example.org} % privat
+\begin{comment}
+\cventry{2005}{Geheim}{X}{}{}{}
+\end{comment}
+\begin{document}
+\cventry{2020--2026}{Entwicklerin}{Muster AG}{Musterstadt}{}{100\% Python}
+\end{document}
+"""
+
+
+def test_tex_kommentare_entfernt():
+    text = ps.tex_ohne_kommentare(TEX)
+    assert "Alter Job" not in text and "Geheim" not in text and "privat" not in text
+    assert r"\email{erika@example.org}" in text
+    assert r"100\% Python" in text                      # escaptes % bleibt
+    assert ps.tex_ohne_kommentare("a \\\\% weg\n") == "a \\\\\n"   # \\ = Umbruch, dann Kommentar
+
+
+def test_tex_im_snapshot(tmp_path, run_dir):
+    p = profil(tmp_path)
+    (p / "lebenslauf" / "cv.tex").write_text(TEX, encoding="utf-8")
+    inhalt = open(ps.erzeuge(str(run_dir), str(p))[0], encoding="utf-8").read()
+    assert "## Quelle: lebenslauf/cv.tex (LaTeX" in inhalt
+    assert "LaTeX-Quelltext (Kommentare entfernt)" in inhalt
+    assert "Muster AG" in inhalt and "Verworfen GmbH" not in inhalt
+
+
+# ----------------------------- Fotos --------------------------------------- #
+def test_fotos_aufgelistet_neuestes_zuerst(tmp_path, run_dir):
+    p = profil(tmp_path)
+    (p / "Bilder").mkdir()
+    (p / "Bilder" / "alt.jpg").write_bytes(b"x")
+    (p / "Bilder" / "neu.png").write_bytes(b"x")
+    (p / "Bilder" / "roh.heic").write_bytes(b"x")
+    (p / "Bilder" / "HINWEIS.md").write_text("h", encoding="utf-8")
+    setze_mtime(p / "Bilder" / "alt.jpg", 100)
+    ziel, warnungen = ps.erzeuge(str(run_dir), str(p))
+    inhalt = open(ziel, encoding="utf-8").read()
+    teil = inhalt.split("## Bewerbungsfotos")[1]
+    assert teil.index("profil/Bilder/neu.png") < teil.index("profil/Bilder/alt.jpg")
+    assert "neuestes" in teil.split("alt.jpg")[0]
+    assert warnungen == ["Bilder/roh.heic: Format nicht unterstuetzt (.jpg, .jpeg, .png), uebersprungen."]
+
+
+def test_ohne_fotos(tmp_path, run_dir):
+    inhalt = open(ps.erzeuge(str(run_dir), str(profil(tmp_path)))[0], encoding="utf-8").read()
+    assert "Keins vorhanden" in inhalt

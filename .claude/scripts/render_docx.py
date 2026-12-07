@@ -21,6 +21,7 @@ Erwartetes Format von 04_entwurf.md:
     betreff: ...
     anrede: ...
     gruss: ...
+    foto: profil/Bilder/foto.jpg   # optional; nur aus profil/Bilder/
   ---
   # Entwurf
   ## Anschreiben
@@ -48,10 +49,13 @@ import yaml
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks"))
 import gate_lib  # noqa: E402
+import fotos  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TPL_AN = os.path.join(ROOT, "vorlagen", "anschreiben.dotx")
 TPL_LB = os.path.join(ROOT, "vorlagen", "lebenslauf.dotx")
+PROFIL = os.path.join(ROOT, "profil")
+FOTO_BREITE_MM = 35
 
 PFLICHT_KOPFDATEN = ["absender_name", "absender_kontakt", "firma_name", "firma_adresse",
                      "ort", "datum", "betreff", "anrede", "gruss"]
@@ -108,7 +112,7 @@ def text_wert(v):
     return str(v).strip() if v is not None else ""
 
 
-def baue_kontexte(md):
+def baue_kontexte(md, profil_dir=PROFIL):
     meta, rumpf = teile_front_matter(md)
     kopf = meta.get("kopfdaten")
     if not isinstance(kopf, dict):
@@ -156,6 +160,12 @@ def baue_kontexte(md):
         "skills": absaetze(teile["Skills"]),
     }
     pruefe_platzhalter(ctx_an, ctx_lb)
+    foto = text_wert(kopf.get("foto"))
+    if foto:
+        try:
+            ctx_lb["foto_pfad"] = fotos.pruefe_foto(foto, ROOT, profil_dir)
+        except ValueError as e:
+            raise EntwurfFehler(str(e)) from e
     return ctx_an, ctx_lb
 
 
@@ -171,11 +181,15 @@ def pruefe_platzhalter(*kontexte):
 
 
 def rendere(ctx_an, ctx_lb, firma, out):
-    from docxtpl import DocxTemplate
+    from docx.shared import Mm
+    from docxtpl import DocxTemplate, InlineImage
 
     pfade = []
     for tpl, ctx, praefix in ((TPL_AN, ctx_an, "anschreiben"), (TPL_LB, ctx_lb, "lebenslauf")):
         d = DocxTemplate(tpl)
+        ctx = dict(ctx)
+        foto_pfad = ctx.pop("foto_pfad", None)
+        ctx["foto"] = InlineImage(d, foto_pfad, width=Mm(FOTO_BREITE_MM)) if foto_pfad else ""
         d.render(ctx)
         ziel = os.path.join(out, f"{praefix}_{firma}.docx")
         d.save(ziel)

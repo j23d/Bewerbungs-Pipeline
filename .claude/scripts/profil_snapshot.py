@@ -7,13 +7,18 @@ Quellen:
   profil/ergaenzungen.docx    bestaetigte Ergaenzungen (optional)
   profil/nachweise/*.pdf      Zeugnisse, Zertifikate
 
-Unterstuetzte Lebenslauf-Formate: .docx .odt .pages .pdf .txt .md
+Unterstuetzte Lebenslauf-Formate: .docx .odt .pages .pdf .txt .md .tex
   .docx/.odt   direkt gelesen (Absaetze und Tabellen in Dokumentreihenfolge)
   .pages       LibreOffice (soffice, Import ueber libetonyek); sonst das in der
                Datei eingebettete Vorschau-PDF (evtl. unvollstaendig, markiert)
   .pdf         Textebene (pdftotext, ersatzweise pypdf); ohne Text OCR mit
                ocrmypdf -l deu+eng (markiert "(OCR)")
   .txt/.md     als Text (UTF-8, ersatzweise cp1252)
+  .tex         LaTeX-Quelltext als Text; Kommentare (%, comment-Umgebung) werden
+               entfernt, weil dort oft alte/verworfene Angaben stehen
+
+Bewerbungsfotos in profil/Bilder/ (.jpg .jpeg .png) werden im Snapshot nur
+aufgelistet (Pfad + Datum), damit Stufe 4 eines im Entwurf waehlen kann.
 
 Mehrere Lebenslauf-Versionen: jede ist eine eigene Quelle mit Aenderungsdatum,
 neueste zuerst. Keine hat automatisch Vorrang. Widersprueche klaert Stufe 3;
@@ -39,11 +44,14 @@ import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+import re
 import zipfile
+
+import fotos
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 MIN_ZEICHEN = 20  # weniger Nicht-Leerzeichen gilt als "kein Text" (Scan)
-CV_FORMATE = (".docx", ".odt", ".pages", ".pdf", ".txt", ".md")
+CV_FORMATE = (".docx", ".odt", ".pages", ".pdf", ".txt", ".md", ".tex")
 
 
 class KeinText(Exception):
@@ -158,6 +166,30 @@ def textdatei(pfad):
         return roh.decode("utf-8-sig")
     except UnicodeDecodeError:
         return roh.decode("cp1252", errors="replace")
+
+
+RE_TEX_COMMENT_ENV = re.compile(r"\\begin\{comment\}.*?\\end\{comment\}", re.DOTALL)
+
+
+def tex_ohne_kommentare(text):
+    """Entfernt LaTeX-Kommentare; escapte Prozentzeichen (\\%) bleiben."""
+    text = RE_TEX_COMMENT_ENV.sub("", text)
+    zeilen = []
+    for zeile in text.splitlines():
+        i = 0
+        while True:
+            i = zeile.find("%", i)
+            if i < 0:
+                break
+            backslashes = len(zeile[:i]) - len(zeile[:i].rstrip("\\"))
+            if backslashes % 2 == 0:      # nicht escaped -> Kommentarbeginn
+                zeile = zeile[:i]
+                break
+            i += 1
+        if zeile.strip() or not zeile:
+            zeilen.append(zeile.rstrip())
+    # mehrfache Leerzeilen (Reste entfernter Kommentarbloecke) zusammenfassen
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(zeilen)).strip() + "\n"
 
 
 def pdf_textebene(pfad):
@@ -276,6 +308,8 @@ def datei_text(pfad, cache_dir):
         return odt_text(pfad), "ODT"
     if endung in (".txt", ".md"):
         return textdatei(pfad), "Text"
+    if endung == ".tex":
+        return tex_ohne_kommentare(textdatei(pfad)), "LaTeX"
     if endung == ".pdf":
         return pdf_text(pfad, cache_dir)
     if endung == ".pages":
@@ -289,6 +323,10 @@ def datei_text(pfad, cache_dir):
 HINWEISE = {
     "OCR": "OCR-Text: Zahlen, Daten und Namen koennen falsch erkannt sein. "
            "Belege hieraus mit \"(OCR)\" kennzeichnen.",
+    "LaTeX": "LaTeX-Quelltext (Kommentare entfernt). Inhalte stehen in Makro-Argumenten, "
+             "z. B. moderncv \\cventry{Zeitraum}{Titel}{Arbeitgeber}{Ort}{}{Beschreibung}; "
+             "Kontaktdaten in \\name, \\address, \\phone, \\email, \\homepage. "
+             "Layout-/Praeambel-Befehle sind keine Fakten.",
     "Vorschau-PDF": "Nur das eingebettete Vorschau-PDF war lesbar; es kann unvollstaendig "
                     "sein (oft nur die erste Seite).",
 }
@@ -373,6 +411,7 @@ def erzeuge(run, profil_dir):
     for pdf in sorted(glob.glob(os.path.join(profil_dir, "nachweise", "*.pdf"))):
         teil, _ = quelle_lesen(pdf, os.path.relpath(pdf, profil_dir), cache_dir, warnungen)
         teile.append(teil)
+    teile.append(foto_abschnitt(profil_dir, warnungen))
     if warnungen:
         teile.append("## Warnungen\n\n" + "\n".join("- " + w for w in warnungen) + "\n")
 
@@ -380,6 +419,24 @@ def erzeuge(run, profil_dir):
     with open(ziel, "w", encoding="utf-8") as f:
         f.write("\n".join(teile))
     return ziel, warnungen
+
+
+def foto_abschnitt(profil_dir, warnungen):
+    liste, uebersprungen = fotos.foto_dateien(profil_dir)
+    for name in uebersprungen:
+        warnungen.append(f"Bilder/{name}: Format nicht unterstuetzt "
+                         f"({', '.join(fotos.FOTO_FORMATE)}), uebersprungen.")
+    zeilen = ["## Bewerbungsfotos", ""]
+    if not liste:
+        zeilen.append("Keins vorhanden. Im Entwurf kein Feld `foto` setzen.")
+        return "\n".join(zeilen) + "\n"
+    for i, pfad in enumerate(liste):
+        datum = datetime.date.fromtimestamp(os.path.getmtime(pfad)).isoformat()
+        rel = os.path.relpath(pfad, os.path.dirname(profil_dir))
+        zeilen.append(f"- `{rel}` (geaendert {datum}" + (", neuestes" if i == 0 else "") + ")")
+    zeilen += ["", "Im Entwurf als `foto:` in den Kopfdaten angeben (Standard: neuestes, "
+                   "ausser der Mensch hat ein anderes gewaehlt). Nur Bild, kein Beleg."]
+    return "\n".join(zeilen) + "\n"
 
 
 def main(argv=None):
