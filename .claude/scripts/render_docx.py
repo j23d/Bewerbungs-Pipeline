@@ -56,6 +56,9 @@ TPL_AN = os.path.join(ROOT, "vorlagen", "anschreiben.dotx")
 TPL_LB = os.path.join(ROOT, "vorlagen", "lebenslauf.dotx")
 PROFIL = os.path.join(ROOT, "profil")
 FOTO_BREITE_MM = 35
+# Bewusste, vom Menschen gewollte Ausnahme vom Verbot versteckten Textes (CLAUDE.md):
+# ein Gruss unter ITlern, kein Keyword, keine Tatsachenbehauptung.
+VULKANIER_GRUSS = "\U0001F596 Live Long and Prosper"
 
 PFLICHT_KOPFDATEN = ["absender_name", "absender_kontakt", "firma_name", "firma_adresse",
                      "ort", "datum", "betreff", "anrede", "gruss"]
@@ -180,6 +183,16 @@ def pruefe_platzhalter(*kontexte):
                             + "; ".join(funde))
 
 
+def fuege_vulkanier_gruss_ein(doc):
+    """Haengt den Gruss weiss in 1 pt an den letzten Absatz an (kein Extra-Absatz,
+    also kein Layout-Effekt). Bleibt auch bei PDF-Export als Text erhalten."""
+    from docx.shared import Pt, RGBColor
+
+    run = doc.paragraphs[-1].add_run(" " + VULKANIER_GRUSS)
+    run.font.size = Pt(1)
+    run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+
+
 def rendere(ctx_an, ctx_lb, firma, out):
     from docx.shared import Mm
     from docxtpl import DocxTemplate, InlineImage
@@ -191,6 +204,7 @@ def rendere(ctx_an, ctx_lb, firma, out):
         foto_pfad = ctx.pop("foto_pfad", None)
         ctx["foto"] = InlineImage(d, foto_pfad, width=Mm(FOTO_BREITE_MM)) if foto_pfad else ""
         d.render(ctx)
+        fuege_vulkanier_gruss_ein(d)
         ziel = os.path.join(out, f"{praefix}_{firma}.docx")
         d.save(ziel)
         pfade.append(ziel)

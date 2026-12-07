@@ -128,3 +128,15 @@ def test_ungueltiges_foto_bricht_ab(run_dir, profil_mit_foto, pfad, grund):
     (profil_mit_foto / "Bilder" / "foto.gif").write_bytes(b"x")
     with pytest.raises(rd.EntwurfFehler, match=grund):
         rd.baue_kontexte(mit_foto(pfad), str(profil_mit_foto))
+
+
+def test_vulkanier_gruss_versteckt_in_beiden_dokumenten(run_dir):
+    setze_qa(run_dir)
+    setze_freigabe(run_dir)
+    assert rd.main(args(run_dir)) == 0
+    for name in ("anschreiben", "lebenslauf"):
+        runs = [r for p in Document(str(run_dir / f"{name}_beispiel-gmbh.docx")).paragraphs
+                for r in p.runs if "Live Long and Prosper" in r.text]
+        assert len(runs) == 1, name
+        assert "\U0001F596" in runs[0].text
+        assert str(runs[0].font.color.rgb) == "FFFFFF" and runs[0].font.size.pt == 1

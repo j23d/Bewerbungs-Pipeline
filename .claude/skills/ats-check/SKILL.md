@@ -16,7 +16,8 @@ entscheidet.
 
 **Rote Linie:** ATS-Optimierung heißt, Wahres maschinenlesbar und relevant
 darzustellen, niemals täuschen (kein versteckter/weißer Text, keine erfundenen
-Keywords).
+Keywords). Einzige gewollte Ausnahme: der Vulkanier-Gruß „🖖 Live Long and Prosper"
+(siehe `CLAUDE.md`); er taucht in `ats_extrakt.txt` auf und ist kein Problem.
 
 ## Ausführung
 ```bash
