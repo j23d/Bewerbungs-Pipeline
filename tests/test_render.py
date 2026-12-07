@@ -135,8 +135,22 @@ def test_vulkanier_gruss_versteckt_in_beiden_dokumenten(run_dir):
     setze_freigabe(run_dir)
     assert rd.main(args(run_dir)) == 0
     for name in ("anschreiben", "lebenslauf"):
-        runs = [r for p in Document(str(run_dir / f"{name}_beispiel-gmbh.docx")).paragraphs
+        doc = Document(str(run_dir / f"{name}_beispiel-gmbh.docx"))
+        assert all("Live Long" not in p.text for p in doc.paragraphs), name   # nicht im Fliesstext
+        runs = [r for p in doc.sections[-1].footer.paragraphs
                 for r in p.runs if "Live Long and Prosper" in r.text]
         assert len(runs) == 1, name
         assert "\U0001F596" in runs[0].text
         assert str(runs[0].font.color.rgb) == "FFFFFF" and runs[0].font.size.pt == 1
+
+
+def test_gruss_loest_keine_fusszeilen_warnung_aus(run_dir):
+    import ats_check
+
+    setze_qa(run_dir)
+    setze_freigabe(run_dir)
+    assert rd.main(args(run_dir)) == 0
+    for name in ("anschreiben", "lebenslauf"):
+        _, riskant, warnungen = ats_check.extrahiere(str(run_dir / f"{name}_beispiel-gmbh.docx"))
+        assert not any("Kopf-/Fusszeile" in w for w in warnungen), name
+        assert "Live Long" not in riskant

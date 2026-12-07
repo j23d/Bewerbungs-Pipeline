@@ -47,7 +47,7 @@ und liefert einen **gemessenen** statt geschätzten Score plus konkrete
 Format-Warnungen. `ats_extrakt.txt` zeigt, was das ATS tatsächlich „sieht".
 **Grenze:** Optimiert wird nur die Darstellung wahrer Fakten – keine versteckten
 Keywords, kein weißer Text (fliegt bei modernen Rankern/HR auf). Einzige, bewusste
-Ausnahme: ein unsichtbarer Vulkanier-Gruß „🖖 Live Long and Prosper" am Ende jedes
+Ausnahme: ein unsichtbarer Vulkanier-Gruß „🖖 Live Long and Prosper" in der Fußzeile jedes
 Dokuments. Wer den nicht versteht, ist eh nicht der richtige Arbeitgeber.
 
 ## Struktur

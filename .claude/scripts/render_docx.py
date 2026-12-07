@@ -184,11 +184,13 @@ def pruefe_platzhalter(*kontexte):
 
 
 def fuege_vulkanier_gruss_ein(doc):
-    """Haengt den Gruss weiss in 1 pt an den letzten Absatz an (kein Extra-Absatz,
-    also kein Layout-Effekt). Bleibt auch bei PDF-Export als Text erhalten."""
+    """Setzt den Gruss weiss in 1 pt in die Fusszeile (nicht in den Fliesstext,
+    keine Layout-Wirkung). Bleibt auch bei PDF-Export als Text erhalten."""
     from docx.shared import Pt, RGBColor
 
-    run = doc.paragraphs[-1].add_run(" " + VULKANIER_GRUSS)
+    fuss = doc.sections[-1].footer
+    absatz = fuss.paragraphs[0] if fuss.paragraphs else fuss.add_paragraph()
+    run = absatz.add_run(VULKANIER_GRUSS)
     run.font.size = Pt(1)
     run.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
 

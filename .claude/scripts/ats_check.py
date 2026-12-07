@@ -203,6 +203,9 @@ def modus_entwurf(run):
 # --------------------------------------------------------------------------- #
 STANDARD_UEBERSCHRIFTEN = ["berufserfahrung", "erfahrung", "ausbildung", "kenntnisse",
                            "skills", "qualifikationen", "kurzprofil", "profil"]
+# Gewollter, unsichtbarer Gruss in der Fusszeile (render_docx.py, CLAUDE.md):
+# kein Parsing-Problem, daher keine Kopf-/Fusszeilen-Warnung.
+VULKANIER_GRUSS = "\U0001F596 Live Long and Prosper"
 RE_FINAL = re.compile(r"^(anschreiben|lebenslauf)_.+\.docx$", re.IGNORECASE)
 
 
@@ -216,7 +219,8 @@ def extrahiere(docx_pfad):
     kopf_fuss = []
     for sec in doc.sections:
         for c in (sec.header, sec.footer, sec.first_page_header, sec.first_page_footer):
-            kopf_fuss.extend(p.text.strip() for p in c.paragraphs if p.text.strip())
+            kopf_fuss.extend(p.text.strip() for p in c.paragraphs
+                             if p.text.strip() and p.text.strip() != VULKANIER_GRUSS)
     w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
     boxen = []
     for tb in doc.element.body.iter(w + "txbxContent"):

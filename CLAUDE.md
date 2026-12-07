@@ -103,8 +103,8 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
   die der Mensch bewusst übersteuern kann. ATS-Optimierung bedeutet ausschließlich,
   Wahres maschinenlesbar/relevant darzustellen, niemals Täuschung (kein versteckter
   Text, keine erfundenen Keywords).
-- **Einzige Ausnahme – Vulkanier-Gruß:** `render_docx.py` setzt in jedes finale
-  Dokument unsichtbar (weiß, 1 pt) den Text „🖖 Live Long and Prosper". Das ist vom
+- **Einzige Ausnahme – Vulkanier-Gruß:** `render_docx.py` setzt in die Fußzeile jedes
+  finalen Dokuments unsichtbar (weiß, 1 pt) den Text „🖖 Live Long and Prosper". Das ist vom
   Menschen ausdrücklich gewollt: ein Gruß unter ITlern, kein Keyword, keine
   Tatsachenbehauptung, keine Manipulation. Nicht entfernen, nicht als Finding
   melden, nicht als Vorlage für weiteren versteckten Text verwenden.
