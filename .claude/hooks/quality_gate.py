@@ -1,65 +1,132 @@
 # -*- coding: utf-8 -*-
-"""Quality-Gate + Human-Freigabe Hook (PreToolUse).
+"""Quality-Gate + Freigabe-Schutz (PreToolUse; nur Standardbibliothek).
 
-Greift, bevor eine finale Bewerbungsdatei geschrieben wird:
-  runs/**/anschreiben_*.docx  oder  runs/**/lebenslauf_*.docx
+Greift bei Write/Edit/MultiEdit/NotebookEdit und Bash:
 
-Prueft:
-  1) Im selben Run-Verzeichnis existiert 05_qa.json mit "bestanden": true.
-  2) Eine Freigabe des Menschen liegt vor (freigabe.txt im Run-Verzeichnis).
+  * Finale DOCX (runs/**/anschreiben_*.docx, runs/**/lebenslauf_*.docx) und
+    jeder Aufruf von render_docx.py: nur bei bestandener QA UND gueltiger
+    Freigabe fuer den aktuellen 04_entwurf.md (siehe gate_lib.py).
+  * freigabe.txt: darf Claude weder schreiben noch per Bash anfassen. Nur der
+    UserPromptSubmit-Hook freigabe_prompt.py schreibt sie, ausgeloest durch
+    eine vom Menschen GETIPPTE Nachricht.
+  * 05_qa*.json: nicht per Write/Edit; nur ueber .claude/scripts/qa_speichern.py.
 
-Andernfalls Exit-Code 2 -> harter Stop; die Begruendung geht an stderr.
-Der Hook liest den Tool-Payload als JSON von stdin (Claude-Code-Konvention).
+Exit 2 = harter Stop (Begruendung auf stderr geht an Claude).
+Fail-closed: Bei unerwartetem Fehler wird blockiert, aber nur, wenn der
+Aufruf gate-relevant aussieht. Alles andere bleibt frei, damit ein defekter
+Hook nicht die Reparatur blockiert.
+
+Grenze: Der Hook ist eine Leitplanke gegen Versehen und Modell-Drift, keine
+Sandbox. Wer absichtlich verschleiert (z. B. Dateinamen zusammensetzt), kommt
+an einer Mustererkennung vorbei. render_docx.py prueft das Gate deshalb
+zusaetzlich selbst.
 """
 import json
 import os
 import re
+import shlex
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gate_lib  # noqa: E402
 
-def fail(msg):
+RELEVANTE_MUSTER = ("freigabe", "render_docx", "05_qa", "anschreiben_", "lebenslauf_")
+SCHREIB_MUSTER = (">", "tee ", "cp ", "mv ", "sed -i", "rm ", "truncate", "dd ")
+# Ausfuehrung von render_docx.py (python/python3/uv run/direkt), nicht blosse
+# Erwaehnung wie in 'git add' oder 'grep'.
+RE_RENDER_AUFRUF = re.compile(
+    r"(?:^|[;&|(]\s*|\s)(?:\S*python3?\s+(?:-\S+\s+)*|uv\s+run\s+(?:-\S+\s+)*|\./|/)"
+    r"\S*render_docx\.py\b")
+
+
+def blockiere(msg):
     sys.stderr.write("QUALITY-GATE BLOCKIERT: " + msg + "\n")
     sys.exit(2)
 
 
-def main():
+def norm(pfad):
+    return pfad.replace("\\", "/")
+
+
+def absolut(pfad, cwd):
+    if os.path.isabs(pfad):
+        return pfad
+    return os.path.normpath(os.path.join(cwd or os.getcwd(), pfad))
+
+
+def pruefe_datei_tool(pfad, cwd):
+    n = norm(pfad)
+    if gate_lib.RE_FREIGABE.search(n):
+        blockiere("freigabe.txt wird ausschliesslich vom Freigabe-Hook geschrieben. "
+                  "Bitte den Menschen, im Chat 'Freigabe' zu tippen.")
+    if gate_lib.RE_QA.search(n):
+        blockiere("05_qa*.json nicht direkt schreiben. Nutze "
+                  "'uv run .claude/scripts/qa_speichern.py --run <lauf> --qa-json <datei>'.")
+    if gate_lib.RE_FINAL_DOCX.search(n):
+        run_dir = os.path.dirname(absolut(pfad, cwd))
+        fehler = gate_lib.pruefe_gate(run_dir)
+        if fehler:
+            blockiere(" | ".join(fehler))
+
+
+def run_dir_aus_render_aufruf(cmd, cwd):
     try:
-        payload = json.load(sys.stdin)
-    except Exception:
-        # Kein gueltiger Payload -> nicht blockieren (Hook ist tolerant).
-        sys.exit(0)
+        teile = shlex.split(cmd)
+    except ValueError:
+        return None
+    for flag in ("--entwurf", "--out"):
+        for i, t in enumerate(teile):
+            if t == flag and i + 1 < len(teile):
+                wert = teile[i + 1]
+                pfad = absolut(wert, cwd)
+                return os.path.dirname(pfad) if flag == "--entwurf" else pfad
+            if t.startswith(flag + "="):
+                wert = t.split("=", 1)[1]
+                pfad = absolut(wert, cwd)
+                return os.path.dirname(pfad) if flag == "--entwurf" else pfad
+    return None
 
-    ti = payload.get("tool_input", {}) or {}
-    path = ti.get("file_path") or ti.get("path") or ""
-    norm = path.replace("\\", "/")
 
-    # Nur finale Bewerbungsdateien unter runs/ betreffen.
-    if not re.search(r"(^|/)runs/.+/(anschreiben|lebenslauf)_.+\.docx$", norm):
-        sys.exit(0)
+def pruefe_bash(cmd, cwd):
+    if "freigabe.txt" in cmd or "freigabe_prompt" in cmd:
+        blockiere("freigabe.txt bzw. der Freigabe-Hook darf nicht per Bash angefasst "
+                  "werden (auch nicht lesend; zum Lesen das Read-Tool nutzen). "
+                  "Die Freigabe erteilt der Mensch durch Tippen von 'Freigabe' im Chat.")
+    if "05_qa" in cmd and "qa_speichern.py" not in cmd \
+            and any(m in cmd for m in SCHREIB_MUSTER):
+        blockiere("05_qa*.json nicht per Bash veraendern. Nutze qa_speichern.py.")
+    if RE_RENDER_AUFRUF.search(cmd):
+        run_dir = run_dir_aus_render_aufruf(cmd, cwd)
+        if not run_dir:
+            blockiere("render_docx.py ohne erkennbares --entwurf/--out aufgerufen; "
+                      "Gate kann nicht geprueft werden.")
+        fehler = gate_lib.pruefe_gate(run_dir)
+        if fehler:
+            blockiere(" | ".join(fehler))
 
-    run_dir = os.path.dirname(path)
 
-    # 1) QA muss bestanden sein.
-    qa = os.path.join(run_dir, "05_qa.json")
-    if not os.path.exists(qa):
-        fail(f"05_qa.json fehlt in {run_dir}. Stufe 5 (QA) muss zuerst laufen.")
-    try:
-        with open(qa, encoding="utf-8") as f:
-            data = json.load(f)
-    except Exception as e:
-        fail(f"05_qa.json nicht lesbar: {e}")
-    if data.get("bestanden") is not True:
-        fail("QA nicht bestanden (bestanden != true). Zurueck zu Stufe 4.")
-
-    # 2) Human-Freigabe muss vorliegen.
-    freigabe = os.path.join(run_dir, "freigabe.txt")
-    if not os.path.exists(freigabe) or not open(freigabe, encoding="utf-8").read().strip():
-        fail("Keine Freigabe. Lege freigabe.txt im Run-Verzeichnis mit der "
-             "ausdruecklichen Bestaetigung des Menschen an (Human-in-the-Loop).")
-
-    # Alles ok -> Schreiben erlauben.
+def main(raw):
+    payload = json.loads(raw)
+    tool = payload.get("tool_name", "")
+    ti = payload.get("tool_input") or {}
+    cwd = payload.get("cwd") or os.getcwd()
+    if tool == "Bash":
+        pruefe_bash(ti.get("command", "") or "", cwd)
+    else:
+        pfad = ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or ""
+        if pfad:
+            pruefe_datei_tool(pfad, cwd)
     sys.exit(0)
 
 
 if __name__ == "__main__":
-    main()
+    roh = sys.stdin.read()
+    try:
+        main(roh)
+    except SystemExit:
+        raise
+    except Exception as e:  # noqa: BLE001  (fail-closed nur fuer relevante Aufrufe)
+        if any(m in roh for m in RELEVANTE_MUSTER):
+            blockiere(f"Interner Hook-Fehler bei gate-relevantem Aufruf ({e!r}). "
+                      f"Aus Sicherheitsgruenden blockiert.")
+        sys.exit(0)
