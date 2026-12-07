@@ -1,84 +1,221 @@
 # -*- coding: utf-8 -*-
-"""Stufe 6: Rendert die Inhalte aus 04_entwurf.md in die DOCX-Vorlagen und
-schreibt anschreiben_<firma>.docx und lebenslauf_<firma>.docx ins Run-Verzeichnis.
+"""Stufe 6: Rendert 04_entwurf.md in die DOCX-Vorlagen.
 
-Das Parsen von 04_entwurf.md ist bewusst einfach gehalten und sollte bei Bedarf
-an die konkrete Struktur des Entwurfs angepasst werden. Grundprinzip: Der Skill
-'output-docx' baut das Kontext-Dict; dieses Skript ist die technische Render-Hilfe.
+Prueft VOR dem Rendern selbst das Gate (gate_lib): QA bestanden fuer genau
+diesen Entwurf und gueltige Freigabe des Menschen. Unabhaengig vom Hook.
+
+Erwartetes Format von 04_entwurf.md:
+
+  ---
+  kopfdaten:
+    absender_name: ...
+    absender_kontakt: |
+      Strasse, PLZ Ort
+      Telefon, E-Mail
+    firma_name: ...            # echter Firmenname, nicht der Slug
+    firma_adresse: |
+      ...
+    ansprechpartner: ...       # optional; nur wenn in der Anzeige genannt
+    ort: ...
+    datum: ...
+    betreff: ...
+    anrede: ...
+    gruss: ...
+  ---
+  # Entwurf
+  ## Anschreiben
+  (nur Brieftext; Absaetze durch Leerzeile getrennt)
+  ## Lebenslauf
+  ### Kurzprofil
+  ### Berufserfahrung   (- Eintraege, eingerueckte Folgezeilen gehoeren dazu)
+  ### Ausbildung        (- Eintraege)
+  ### Skills
+  ## Quellen            (wird nicht gerendert)
+
+Bricht ab (Exit 1), wenn ein Pflichtfeld/Abschnitt fehlt oder irgendwo noch
+ein Platzhalter in eckigen Klammern steht. Exit 2 = Gate verweigert.
 
 Aufruf:
-  python .claude/scripts/render_docx.py \
-    --entwurf runs/<lauf>/04_entwurf.md --firma acme --out runs/<lauf>
+  uv run .claude/scripts/render_docx.py --entwurf runs/<lauf>/04_entwurf.md \
+      --firma <firma-slug> --out runs/<lauf>
 """
 import argparse
 import os
 import re
-from docxtpl import DocxTemplate
+import sys
+
+import yaml
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hooks"))
+import gate_lib  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 TPL_AN = os.path.join(ROOT, "vorlagen", "anschreiben.dotx")
 TPL_LB = os.path.join(ROOT, "vorlagen", "lebenslauf.dotx")
 
-
-def section(text, title):
-    """Extrahiert den Inhalt einer Markdown-Ueberschrift bis zur naechsten gleicher/hoeherer Ebene."""
-    m = re.search(rf"^#+\s*{re.escape(title)}\s*$(.*?)(?=^#+\s|\Z)",
-                  text, re.MULTILINE | re.DOTALL | re.IGNORECASE)
-    return m.group(1).strip() if m else ""
+PFLICHT_KOPFDATEN = ["absender_name", "absender_kontakt", "firma_name", "firma_adresse",
+                     "ort", "datum", "betreff", "anrede", "gruss"]
+RE_PLATZHALTER = re.compile(r"\[[^\]\n]{1,80}\]")
+RE_SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 
-def main():
+class EntwurfFehler(Exception):
+    pass
+
+
+def teile_front_matter(md):
+    m = re.match(r"\A---\n(.*?)\n---\n", md, re.DOTALL)
+    if not m:
+        raise EntwurfFehler("YAML-Front-Matter mit 'kopfdaten:' fehlt am Anfang von 04_entwurf.md.")
+    try:
+        meta = yaml.safe_load(m.group(1)) or {}
+    except yaml.YAMLError as e:
+        raise EntwurfFehler(f"Front-Matter ist kein gueltiges YAML: {e}") from e
+    return meta, md[m.end():]
+
+
+def abschnitt(md, titel, ebene):
+    m = re.search(rf"^{'#' * ebene}\s*{re.escape(titel)}\s*$", md, re.MULTILINE | re.IGNORECASE)
+    if not m:
+        return None
+    rest = md[m.end():]
+    ende = re.search(rf"^#{{1,{ebene}}}\s", rest, re.MULTILINE)
+    return (rest[:ende.start()] if ende else rest).strip()
+
+
+def absaetze(text):
+    """Leerzeilen trennen Absaetze (docxtpl: \\a), einfache Umbrueche bleiben (\\n)."""
+    bloecke = [b.strip() for b in re.split(r"\n\s*\n", text) if b.strip()]
+    return "\a".join(bloecke)
+
+
+def eintraege(text):
+    """'- ' beginnt einen Eintrag; eingerueckte Folgezeilen haengen sich an."""
+    liste = []
+    for zeile in text.splitlines():
+        if not zeile.strip():
+            continue
+        if re.match(r"^\s*[-*]\s+", zeile) and not zeile.startswith((" " * 2, "\t")):
+            liste.append(re.sub(r"^\s*[-*]\s+", "", zeile).strip())
+        elif liste:
+            liste[-1] += "\n" + zeile.strip().lstrip("-* ").strip()
+        else:
+            liste.append(zeile.strip())
+    return liste
+
+
+def text_wert(v):
+    return str(v).strip() if v is not None else ""
+
+
+def baue_kontexte(md):
+    meta, rumpf = teile_front_matter(md)
+    kopf = meta.get("kopfdaten")
+    if not isinstance(kopf, dict):
+        raise EntwurfFehler("Front-Matter enthaelt keinen Block 'kopfdaten:'.")
+    fehlend = [k for k in PFLICHT_KOPFDATEN if not text_wert(kopf.get(k))]
+    if fehlend:
+        raise EntwurfFehler("Kopfdaten fehlen oder sind leer: " + ", ".join(fehlend))
+    k = {key: text_wert(kopf.get(key)) for key in PFLICHT_KOPFDATEN + ["ansprechpartner"]}
+
+    anschreiben = abschnitt(rumpf, "Anschreiben", 2)
+    lebenslauf = abschnitt(rumpf, "Lebenslauf", 2) or ""
+    teile = {
+        "Anschreiben": anschreiben,
+        "Kurzprofil": abschnitt(lebenslauf, "Kurzprofil", 3),
+        "Berufserfahrung": abschnitt(lebenslauf, "Berufserfahrung", 3),
+        "Ausbildung": abschnitt(lebenslauf, "Ausbildung", 3),
+        "Skills": abschnitt(lebenslauf, "Skills", 3),
+    }
+    leer = [n for n, v in teile.items() if not v]
+    if leer:
+        raise EntwurfFehler("Abschnitte fehlen oder sind leer: " + ", ".join(leer))
+
+    firma_block = k["firma_adresse"]
+    if k["ansprechpartner"]:
+        firma_block = k["ansprechpartner"] + "\n" + firma_block
+
+    ctx_an = {
+        "absender_name": k["absender_name"],
+        "absender_kontakt": k["absender_kontakt"],
+        "firma_name": k["firma_name"],
+        "firma_adresse": firma_block,
+        "ort": k["ort"],
+        "datum": k["datum"],
+        "betreff": k["betreff"],
+        "anrede": k["anrede"],
+        "anschreiben_text": absaetze(teile["Anschreiben"]),
+        "gruss": k["gruss"],
+    }
+    ctx_lb = {
+        "name": k["absender_name"],
+        "kontakt": k["absender_kontakt"],
+        "kurzprofil": absaetze(teile["Kurzprofil"]),
+        "erfahrung": eintraege(teile["Berufserfahrung"]),
+        "ausbildung": eintraege(teile["Ausbildung"]),
+        "skills": absaetze(teile["Skills"]),
+    }
+    pruefe_platzhalter(ctx_an, ctx_lb)
+    return ctx_an, ctx_lb
+
+
+def pruefe_platzhalter(*kontexte):
+    funde = []
+    for ctx in kontexte:
+        for feld, wert in ctx.items():
+            for w in (wert if isinstance(wert, list) else [wert]):
+                funde.extend(f"{feld}: {m}" for m in RE_PLATZHALTER.findall(w))
+    if funde:
+        raise EntwurfFehler("Platzhalter im Entwurf gefunden (echte Werte eintragen): "
+                            + "; ".join(funde))
+
+
+def rendere(ctx_an, ctx_lb, firma, out):
+    from docxtpl import DocxTemplate
+
+    pfade = []
+    for tpl, ctx, praefix in ((TPL_AN, ctx_an, "anschreiben"), (TPL_LB, ctx_lb, "lebenslauf")):
+        d = DocxTemplate(tpl)
+        d.render(ctx)
+        ziel = os.path.join(out, f"{praefix}_{firma}.docx")
+        d.save(ziel)
+        pfade.append(ziel)
+    return pfade
+
+
+def main(argv=None):
     p = argparse.ArgumentParser()
     p.add_argument("--entwurf", required=True)
-    p.add_argument("--firma", required=True)
+    p.add_argument("--firma", required=True, help="Slug, z. B. acme-gmbh")
     p.add_argument("--out", required=True)
-    args = p.parse_args()
+    args = p.parse_args(argv)
+
+    if not RE_SLUG.match(args.firma):
+        print(f"FEHLER: --firma '{args.firma}' ist kein gueltiger Slug (klein, ohne "
+              f"Leer-/Sonderzeichen).", file=sys.stderr)
+        return 1
+    run_dir = os.path.dirname(os.path.abspath(args.entwurf))
+    if os.path.abspath(args.out) != run_dir:
+        print("FEHLER: --out muss das Run-Verzeichnis des Entwurfs sein.", file=sys.stderr)
+        return 1
+
+    gate = gate_lib.pruefe_gate(run_dir)
+    if gate:
+        print("QUALITY-GATE BLOCKIERT: " + " | ".join(gate), file=sys.stderr)
+        return 2
 
     with open(args.entwurf, encoding="utf-8") as f:
-        txt = f.read()
+        md = f.read()
+    try:
+        ctx_an, ctx_lb = baue_kontexte(md)
+    except EntwurfFehler as e:
+        print(f"FEHLER: {e}", file=sys.stderr)
+        return 1
 
-    anschreiben = section(txt, "Anschreiben")
-    kurzprofil = section(txt, "Kurzprofil")
-    erfahrung = [l.lstrip("- ").strip()
-                 for l in section(txt, "Berufserfahrung").splitlines() if l.strip()]
-    ausbildung = [l.lstrip("- ").strip()
-                  for l in section(txt, "Ausbildung").splitlines() if l.strip()]
-    skills = section(txt, "Skills")
-
-    # --- Anschreiben rendern ---
-    ctx_an = {
-        "absender_name": "[Name aus Masterprofil]",
-        "absender_kontakt": "[Kontakt aus Masterprofil]",
-        "firma_name": args.firma,
-        "firma_adresse": "[Adresse]",
-        "ort": "[Ort]",
-        "datum": "[Datum]",
-        "betreff": "Bewerbung",
-        "anrede": "Sehr geehrte Damen und Herren,",
-        "anschreiben_text": anschreiben,
-        "gruss": "Mit freundlichen Gruessen",
-    }
-    d_an = DocxTemplate(TPL_AN)
-    d_an.render(ctx_an)
-    out_an = os.path.join(args.out, f"anschreiben_{args.firma}.docx")
-    d_an.save(out_an)
-
-    # --- Lebenslauf rendern ---
-    ctx_lb = {
-        "name": "[Name aus Masterprofil]",
-        "kontakt": "[Kontakt aus Masterprofil]",
-        "kurzprofil": kurzprofil,
-        "erfahrung": erfahrung,
-        "ausbildung": ausbildung,
-        "skills": skills,
-    }
-    d_lb = DocxTemplate(TPL_LB)
-    d_lb.render(ctx_lb)
-    out_lb = os.path.join(args.out, f"lebenslauf_{args.firma}.docx")
-    d_lb.save(out_lb)
-
-    print(f"Erstellt:\n  {out_an}\n  {out_lb}")
+    pfade = rendere(ctx_an, ctx_lb, args.firma, args.out)
+    print("Erstellt:\n  " + "\n  ".join(pfade))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
