@@ -53,7 +53,8 @@ Keywords, kein weißer Text (fliegt bei modernen Rankern/HR auf).
 CLAUDE.md                     Projektkonstitution (Wahrheitstreue-Regel, Pfade, Ablauf)
 profil/
   lebenslauf/                 Masterprofil: 1..n Lebenslauf-Versionen ← ablegen
-                              (.docx .odt .pages .pdf .txt .md)
+                              (.docx .odt .pages .pdf .txt .md .tex)
+  Bilder/                     Bewerbungsfoto (.jpg .png), neuestes wird genutzt ← ablegen
   ergaenzungen.docx           automatisch fortgeschriebene Dialog-Antworten
   nachweise/*.pdf             Zeugnisse, Zertifikate                 ← ablegen
 vorlagen/
@@ -103,9 +104,11 @@ git config core.hooksPath .githooks      # PII-Wächter aktivieren
 - System: `python3` (für die Hooks, nur Standardbibliothek), `uv`, `tesseract`,
   LibreOffice (für `.pages`), optional `pdftotext` (poppler-utils; sonst pypdf).
 - Vor dem ersten Lauf Lebenslauf(e) in `profil/lebenslauf/` ablegen
-  (`.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`; mehrere Versionen erlaubt) und
-  Nachweise in `profil/nachweise/`. Widersprüche zwischen Versionen fragt die
+  (`.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`, `.tex`; mehrere Versionen erlaubt),
+  Nachweise in `profil/nachweise/` und optional ein Foto in `profil/Bilder/`. Widersprüche zwischen Versionen fragt die
   Pipeline einmal ab und merkt sich die Antwort.
 - `.pages` wird über LibreOffice gelesen (`soffice`, Import über libetonyek); klappt
   das nicht, nur das eingebettete Vorschau-PDF (Warnung, evtl. unvollständig).
+- `.tex` wird als Quelltext gelesen, Kommentare (`%`) werden ignoriert. Was gelten
+  soll, muss unkommentiert im Dokument stehen.
 - Tests: `uv run pytest`

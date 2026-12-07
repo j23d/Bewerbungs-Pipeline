@@ -12,6 +12,8 @@ durch den Hook `quality_gate.py` und durch `render_docx.py` selbst (Exit 2).
 Inputs:
 - `04_entwurf.md` (Front-Matter `kopfdaten` + Abschnitte, siehe Skill `erstellung`)
 - Vorlagen: `vorlagen/anschreiben.dotx`, `vorlagen/lebenslauf.dotx`
+- optional das Foto aus `kopfdaten.foto` (nur aus `profil/Bilder/`, `.jpg`/`.jpeg`/`.png`;
+  rechtsbündig oben im Lebenslauf, 3,5 cm breit)
 
 Outputs (im Run-Verzeichnis):
 - `anschreiben_<firma>.docx`
@@ -28,7 +30,7 @@ erfindet nichts.
 ## Exit-Codes
 - `0`: beide Dateien erstellt.
 - `1`: Entwurf unvollständig (Kopfdaten/Abschnitt fehlt, Platzhalter in eckigen
-  Klammern, ungültiger Slug). **Nicht** am Entwurf vorbei reparieren: zurück zu
+  Klammern, ungültiger Slug, Foto fehlt oder liegt außerhalb von `profil/Bilder/`). **Nicht** am Entwurf vorbei reparieren: zurück zu
   Stufe 4, dann neue QA und neue Freigabe.
 - `2`: Gate verweigert (QA oder Freigabe fehlt/passt nicht zum Entwurf). Zurück zur
   Freigabe bzw. QA. Freigabe niemals selbst erzeugen.

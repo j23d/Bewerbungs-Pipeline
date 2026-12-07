@@ -26,7 +26,8 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 
 ## Datenquellen (lokal, kein MCP)
 - **Masterprofil:** `./profil/lebenslauf/` — eine oder mehrere Lebenslauf-Versionen
-  (`.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`); der alte Ablageort
+  (`.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`, `.tex`; bei LaTeX werden
+  Kommentare ignoriert); der alte Ablageort
   `./profil/lebenslauf.docx` wird weiter gelesen. Keine Version hat automatisch
   Vorrang: **Widersprüche zwischen Versionen** (Zeiträume, Titel, Kontaktdaten …)
   sind Lücken und werden im Lücken-Dialog geklärt; die bestätigte Fassung in
@@ -40,6 +41,9 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 - **Profil-Snapshot:** `runs/<lauf>/profil_text.md` — Textfassung aller drei Quellen,
   erzeugt von `profil_snapshot.py` bei Laufstart und erneut nach Stufe 3. Stufen 2,
   4 und 5 lesen **nur** den Snapshot.
+- **Bewerbungsfoto:** `./profil/Bilder/` (`.jpg`, `.jpeg`, `.png`). Der Snapshot listet
+  die Fotos; der Entwurf nennt das gewählte in `kopfdaten.foto` (Standard: neuestes).
+  Ein Foto ist kein Beleg für irgendeine Aussage.
 - **DOCX-Vorlagen:** `./vorlagen/anschreiben.dotx`, `./vorlagen/lebenslauf.dotx`
   — nur Layout/Struktur, werden erst beim Rendern (Stufe 6) gebraucht.
 - **Stellenanzeige:** Trigger pro Lauf, als Argument übergeben

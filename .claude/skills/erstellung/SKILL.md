@@ -32,6 +32,9 @@ behauptet. Im Zweifel: weglassen oder ehrlich als Entwicklungsfeld formulieren.
    Damen und Herren," (bzw. Du-Form, wenn die Anzeige duzt). Datum = heute,
    ausgeschrieben. **Keine Platzhalter in eckigen Klammern**: Fehlt ein Wert
    (z. B. Firmenadresse nicht in der Anzeige), frage den Menschen.
+   **Foto:** Listet der Snapshot unter „Bewerbungsfotos" ein Bild, setze
+   `foto:` auf dessen Pfad (Standard: das neueste, außer der Mensch wünscht ein
+   anderes). Ohne Foto die Zeile weglassen.
 2. **Anschreiben:** nur der Brieftext, **ohne** Betreff, Anrede und Grußformel (die
    setzt die Vorlage aus den Kopfdaten). Struktur: Aufhänger → Passung (belegte
    Stärken zu Must-haves) → Motivation/Kulturfit → Abschluss. Absätze durch
@@ -65,6 +68,7 @@ kopfdaten:
   betreff: Bewerbung als <Rolle>
   anrede: Sehr geehrte Frau Dr. X,
   gruss: Mit freundlichen Grüßen
+  foto: profil/Bilder/foto.jpg         # Zeile weglassen, wenn kein Foto im Snapshot
 ---
 # Entwurf
 
