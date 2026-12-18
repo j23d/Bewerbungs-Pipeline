@@ -8,7 +8,7 @@ Formate: `.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`, `.tex`
 - Jede Datei ist eine eigene Quelle; keine hat automatisch Vorrang.
 - Widersprechen sich Versionen (Zeiträume, Titel, Kontaktdaten …), fragt die
   Pipeline im Lücken-Dialog einmal nach und speichert die bestätigte Fassung in
-  `profil/ergaenzungen.docx`. Die gilt dann für alle künftigen Bewerbungen.
+  `profil/ergaenzungen.md`. Die gilt dann für alle künftigen Bewerbungen.
 - Kontaktdaten ohne Widerspruch werden aus der neuesten Datei übernommen
   (Änderungsdatum der Datei).
 - Gescannte PDFs werden per OCR gelesen und als „(OCR)" markiert.

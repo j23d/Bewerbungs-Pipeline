@@ -69,6 +69,8 @@ kopfdaten:
   anrede: Sehr geehrte Frau Dr. X,
   gruss: Mit freundlichen Grüßen
   foto: profil/Bilder/foto.jpg         # Zeile weglassen, wenn kein Foto im Snapshot
+  anlagen:                             # optional; nur echte Anlagen nennen
+    - Lebenslauf
 ---
 # Entwurf
 
@@ -84,9 +86,9 @@ Zweiter Absatz …
 - Zeitraum Firma: Rolle
   eingerückte Folgezeile gehört zum Eintrag
 ### Ausbildung
-- …
+- Zeitraum Einrichtung: Abschluss
 ### Skills
-…
+Kategorie: Wert, Wert
 
 ## Quellen
 - „Aussage" → profil_text.md, Quelle: lebenslauf/cv_2026.docx
@@ -98,3 +100,10 @@ Zweiter Absatz …
 Die Überschriften `## Anschreiben`, `## Lebenslauf`, `### Kurzprofil`,
 `### Berufserfahrung`, `### Ausbildung`, `### Skills` genau so verwenden; das
 Rendering und die Keyword-Messung lesen sie.
+
+Das PDF-Rendering (LaTeX) zerlegt Einträge so: führender Zeitraum (`2020-2026`,
+`06/2013 – 05/2022`, `seit 06/2026`, `2015`) → linke Spalte; Text bis zum ersten
+„: " → Firma/Einrichtung; danach → Rolle/Abschluss (fett); eingerückte
+Folgezeilen → Stichpunkte. Skills: je Zeile „Kategorie: Werte" (Kategorie links)
+oder Freitext. Kein Markdown-Fettdruck o. Ä. im Text; LaTeX-Sonderzeichen
+(`& % $ # _ { } ~ ^ \`) werden automatisch escaped.

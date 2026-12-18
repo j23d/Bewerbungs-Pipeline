@@ -12,17 +12,17 @@ Zwei Modi:
         unbelegt_fehlend -> nur Info fuer den Freigabe-Bericht, NIE erfinden.
       Schreibt <run>/05_keywords.json. Exit 0.
 
-  --modus docx      (Stufe 7, nach dem Rendern)
-      Liest anschreiben_*.docx und lebenslauf_*.docx so zurueck, wie ein ATS
-      parst, misst die Abdeckung und meldet Parsing-Probleme (Tabellen,
-      Kopf-/Fusszeilen, Textboxen, fehlende Standard-Ueberschriften, keine
-      E-Mail im Fliesstext). Schreibt <run>/07_ats.json und
+  --modus pdf       (Stufe 7, nach dem Rendern)
+      Liest anschreiben_*.pdf und lebenslauf_*.pdf per Text-Extraktion
+      (pdftotext, sonst pypdf) so zurueck, wie ein ATS parst, misst die
+      Abdeckung und meldet Parsing-Probleme (kein/kaum Text, unlesbare
+      Zeichen, fehlende Standard-Ueberschriften, keine E-Mail im Text). Schreibt <run>/07_ats.json und
       <run>/ats_extrakt.txt. Exit 0 = ueber Schwelle, 3 = darunter.
       WARNUNG-UND-FREIGABE: blockiert nie.
 
 Aufruf:
   uv run .claude/scripts/ats_check.py --modus entwurf --run runs/<lauf>
-  uv run .claude/scripts/ats_check.py --modus docx --run runs/<lauf> [--schwelle 75]
+  uv run .claude/scripts/ats_check.py --modus pdf --run runs/<lauf> [--schwelle 75]
 """
 import argparse
 import hashlib
@@ -199,52 +199,55 @@ def modus_entwurf(run):
 
 
 # --------------------------------------------------------------------------- #
-# DOCX-Extraktion (wie ein ATS parst)
+# PDF-Extraktion (wie ein ATS parst)
 # --------------------------------------------------------------------------- #
 STANDARD_UEBERSCHRIFTEN = ["berufserfahrung", "erfahrung", "ausbildung", "kenntnisse",
                            "skills", "qualifikationen", "kurzprofil", "profil"]
-# Gewollter, unsichtbarer Gruss in der Fusszeile (render_docx.py, CLAUDE.md):
-# kein Parsing-Problem, daher keine Kopf-/Fusszeilen-Warnung.
+# Gewollter, unsichtbarer Gruss am Seitenfuss (render_pdf.py, CLAUDE.md):
+# kein Inhalt, kein Parsing-Problem -> aus dem Extrakt entfernt.
 VULKANIER_GRUSS = "\U0001F596 Live Long and Prosper"
-RE_FINAL = re.compile(r"^(anschreiben|lebenslauf)_.+\.docx$", re.IGNORECASE)
+RE_VULKANIER = re.compile(r"^\s*(?:\U0001F596|V)?\s*Live Long and Prosper\s*$", re.MULTILINE)
+RE_FINAL = re.compile(r"^(anschreiben|lebenslauf)_.+\.pdf$", re.IGNORECASE)
+MIN_TEXT = 200  # Zeichen; darunter ist das PDF fuer ein ATS praktisch leer
 
 
-def extrahiere(docx_pfad):
-    from docx import Document  # erst hier: Modus 'entwurf' braucht kein python-docx
+def pdf_text(pdf_pfad):
+    """Text in Lesereihenfolge wie ein einfacher ATS-Parser (pdftotext, sonst pypdf)."""
+    import shutil
+    import subprocess
 
-    doc = Document(docx_pfad)
-    name = os.path.basename(docx_pfad)
-    fliesstext = [p.text for p in doc.paragraphs if p.text.strip()]
-    tabellen = [z.text.strip() for t in doc.tables for r in t.rows for z in r.cells if z.text.strip()]
-    kopf_fuss = []
-    for sec in doc.sections:
-        for c in (sec.header, sec.footer, sec.first_page_header, sec.first_page_footer):
-            kopf_fuss.extend(p.text.strip() for p in c.paragraphs
-                             if p.text.strip() and p.text.strip() != VULKANIER_GRUSS)
-    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-    boxen = []
-    for tb in doc.element.body.iter(w + "txbxContent"):
-        txt = "".join(n.text or "" for n in tb.iter(w + "t"))
-        if txt.strip():
-            boxen.append(txt.strip())
+    if shutil.which("pdftotext"):
+        r = subprocess.run(["pdftotext", "-enc", "UTF-8", pdf_pfad, "-"],
+                           capture_output=True, text=True, errors="replace", timeout=60)
+        if r.returncode == 0:
+            return r.stdout
+    from pypdf import PdfReader  # erst hier: Modus 'entwurf' braucht kein pypdf
 
+    return "\n".join(p.extract_text() or "" for p in PdfReader(pdf_pfad).pages)
+
+
+def extrahiere(pdf_pfad):
+    """(Text, Risiko-Zone, Warnungen). Ein PDF hat keine eigene Tabellen-/
+    Textbox-Zone; die Risiko-Zone bleibt hier leer."""
+    name = os.path.basename(pdf_pfad)
+    roh = pdf_text(pdf_pfad).replace("\f", "\n")
+    text = RE_VULKANIER.sub("", roh)
+    text = "\n".join(z.rstrip() for z in text.splitlines() if z.strip())
     warnungen = []
-    if tabellen:
-        warnungen.append(f"{name}: Text in Tabellen ({len(tabellen)} Zellen). Viele ATS lesen "
-                         f"Tabellen fehlerhaft - kritische Inhalte besser als Fliesstext.")
-    if kopf_fuss:
-        warnungen.append(f"{name}: Text in Kopf-/Fusszeile. Kontaktdaten/kritische Infos "
-                         f"gehoeren in den Fliesstext.")
-    if boxen:
-        warnungen.append(f"{name}: Text in Textboxen/Shapes - fuer ATS meist unsichtbar.")
-    return "\n".join(fliesstext), "\n".join(tabellen + kopf_fuss + boxen), warnungen
+    if len(text) < MIN_TEXT:
+        warnungen.append(f"{name}: kaum extrahierbarer Text ({len(text)} Zeichen) - "
+                         f"Bild-PDF oder Schrift ohne Unicode-Zuordnung? ATS liest nichts.")
+    if "\ufffd" in text:
+        warnungen.append(f"{name}: unlesbare Zeichen im Extrakt (U+FFFD) - Schrift-/"
+                         f"Kodierungsproblem.")
+    return text, "", warnungen
 
 
-def modus_docx(run, schwelle):
+def modus_pdf(run, schwelle):
     must, keywords = lies_analyse(lies(os.path.join(run, "01_analyse.md")))
     dateien = sorted(os.path.join(run, f) for f in os.listdir(run) if RE_FINAL.match(f))
     if not dateien:
-        print(f"FEHLER: keine anschreiben_*.docx / lebenslauf_*.docx in {run}.", file=sys.stderr)
+        print(f"FEHLER: keine anschreiben_*.pdf / lebenslauf_*.pdf in {run}.", file=sys.stderr)
         return 1
 
     sicher, riskant, warnungen = [], [], []
@@ -262,7 +265,7 @@ def modus_docx(run, schwelle):
             kommt_vor(t, sicher_norm) for t in r["treffer"])
         if r["nur_in_risikozone"]:
             warnungen.append(f"Must-have '{r['anforderung'][:60]}' nur in Risiko-Zone "
-                             f"(Tabelle/Kopfzeile/Textbox) - fuer ATS evtl. verloren.")
+                             f"- fuer ATS evtl. verloren.")
     for r in erg["keywords"]:
         r["nur_in_risikozone"] = r["gefunden"] and not kommt_vor(r["keyword"], sicher_norm)
 
@@ -270,13 +273,13 @@ def modus_docx(run, schwelle):
         warnungen.append("Keine Standard-Ueberschrift (Berufserfahrung/Ausbildung/Kenntnisse ...) "
                          "im Fliesstext - ATS erkennt die Abschnitte evtl. nicht.")
     if "@" not in "\n".join(sicher):
-        warnungen.append("Keine E-Mail-Adresse im Fliesstext - Kontaktdaten evtl. nicht "
-                         "ATS-lesbar (z. B. in Kopfzeile?).")
+        warnungen.append("Keine E-Mail-Adresse im extrahierten Text - Kontaktdaten evtl. "
+                         "nicht ATS-lesbar.")
 
     with open(os.path.join(run, "ats_extrakt.txt"), "w", encoding="utf-8") as f:
-        f.write("=== ATS-SICHT: Fliesstext (zuverlaessig geparst) ===\n")
+        f.write("=== ATS-SICHT: extrahierter Text (pdftotext) ===\n")
         f.write("\n".join(sicher))
-        f.write("\n\n=== RISIKO-ZONE: Tabellen/Kopfzeilen/Textboxen ===\n")
+        f.write("\n\n=== RISIKO-ZONE ===\n")
         f.write("\n".join(x for x in riskant if x) or "(keine)")
 
     ueber = erg["ats_score_gemessen"] >= schwelle
@@ -286,7 +289,7 @@ def modus_docx(run, schwelle):
     with open(os.path.join(run, "07_ats.json"), "w", encoding="utf-8") as f:
         json.dump(erg, f, ensure_ascii=False, indent=2)
 
-    print(f"ATS-Score (gemessen, DOCX): {erg['ats_score_gemessen']}/100 (Schwelle {schwelle})")
+    print(f"ATS-Score (gemessen, PDF): {erg['ats_score_gemessen']}/100 (Schwelle {schwelle})")
     print(f"  Must-haves {erg['must_have_score']}%, Keywords {erg['keyword_score']}%")
     for w in warnungen:
         print("  - " + w)
@@ -297,13 +300,13 @@ def modus_docx(run, schwelle):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--modus", choices=["entwurf", "docx"], required=True)
+    ap.add_argument("--modus", choices=["entwurf", "pdf"], required=True)
     ap.add_argument("--run", required=True)
     ap.add_argument("--schwelle", type=int, default=75)
     args = ap.parse_args(argv)
     if args.modus == "entwurf":
         return modus_entwurf(args.run)
-    return modus_docx(args.run, args.schwelle)
+    return modus_pdf(args.run, args.schwelle)
 
 
 if __name__ == "__main__":

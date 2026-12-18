@@ -1,0 +1,82 @@
+((= ==========================================================================
+  Allgemeine Vorlage: Anschreiben (LaTeX, kompiliert mit LuaLaTeX)
+
+  Befuellt von .claude/scripts/render_pdf.py mit Jinja2. Begrenzer:
+    dreifache runde Klammern       Wert einsetzen (kommt LaTeX-escaped an)
+    Klammern mit Sternchen         Steuerung (if/for)
+    Klammern mit Gleichheitszeichen  Kommentar (erscheint nicht im .tex)
+  Enthaelt keine personenbezogenen Daten. Layout hier aendern, Inhalte
+  kommen ausschliesslich aus 04_entwurf.md.
+========================================================================== =))
+\documentclass[11pt,a4paper]{article}
+\usepackage[ngerman]{babel}
+\usepackage{fontspec}
+\usepackage[a4paper,top=1.5cm,bottom=1.5cm,left=2.5cm,right=2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{accsupp}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdfauthor   = {((( absender_name )))},
+  pdftitle    = {((( betreff )))},
+  pdfsubject  = {Anschreiben},
+  pdfcreator  = {LuaLaTeX}}
+
+\definecolor{namecolor}{RGB}{56,115,179}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.6em}
+
+((( vulkanier_gruss )))
+
+\begin{document}
+\sffamily
+\hfill%
+\begin{minipage}[t]{.6\textwidth}
+  \raggedleft
+  {\bfseries\color{namecolor}((( absender_name )))}\\[.35ex]
+  \small\itshape
+  ((( absender_kontakt )))
+\end{minipage}\par
+\vspace{1em}
+{\color{namecolor}\rule{\textwidth}{.25ex}}\par
+\begin{minipage}[t]{.55\textwidth}
+  \raggedright
+  {\tiny ((( ruecksendezeile )))}\par
+  \vspace{.8em}
+  \small
+  ((( empfaenger )))
+\end{minipage}%
+\hfill%
+\begin{minipage}[t]{.4\textwidth}
+  \raggedleft\small
+  ((( ort ))), ((( datum )))
+\end{minipage}\par
+\vspace{1.5em}
+
+{\bfseries\large\color{namecolor}((( betreff )))}\par
+\vspace{1em}
+
+((( anrede )))\par
+
+((( anschreiben_text )))
+
+\vspace{.5em}
+((( gruss )))\par
+((* if unterschrift *))
+\includegraphics[height=1.4cm]{((( unterschrift )))}\par
+((* else *))
+\vspace{1.5em}
+((* endif *))
+((( absender_name )))
+((* if anlagen *))
+
+\vfill
+{\slshape\bfseries Anlagen}\par
+\vspace{-.6em}
+((* for a in anlagen *))
+{\slshape ((( a )))}\par
+\vspace{-.8em}
+((* endfor *))
+((* endif *))
+\end{document}

@@ -78,7 +78,9 @@ Erkläre dann: „Zum Freigeben tippe **Freigabe** (bei mehreren offenen Läufen
   (jede Änderung am Entwurf macht QA und Freigabe ungültig).
 
 ### Stufe 6 (nach Freigabe)
-Skill `output-docx` → `anschreiben_<firma>.docx`, `lebenslauf_<firma>.docx`.
+Skill `output-pdf` → `anschreiben_<firma>.pdf`, `lebenslauf_<firma>.pdf`.
+Exit `3` (LaTeX-Fehler): Vorlage/Installation prüfen und neu rendern; der Entwurf
+bleibt unverändert, die Freigabe gilt weiter.
 
 ### Stufe 7: ATS-Parsing-Check (Warnung-und-Freigabe)
 Skill `ats-check` → `07_ats.json` + `ats_extrakt.txt`. Kein hartes Gate:
@@ -92,6 +94,6 @@ Warnungen deutlich vorlegen; der Mensch entscheidet.
 stellenanzeige.txt   profil_text.md   01_analyse.md   02_abgleich.md
 03_dialog.md         04_entwurf.md    05_keywords.json
 05_qa_<n>.json       05_qa.json       freigabe.txt (schreibt nur der Freigabe-Hook)
-anschreiben_<firma>.docx   lebenslauf_<firma>.docx
+anschreiben_<firma>.pdf    lebenslauf_<firma>.pdf    latex/*.tex
 07_ats.json          ats_extrakt.txt
 ```

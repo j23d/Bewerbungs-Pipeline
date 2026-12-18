@@ -1,0 +1,84 @@
+((= ==========================================================================
+  Allgemeine Vorlage: Lebenslauf (moderncv, classic/blue; LuaLaTeX)
+
+  Befuellt von .claude/scripts/render_pdf.py mit Jinja2. Begrenzer:
+    dreifache runde Klammern       Wert einsetzen (kommt LaTeX-escaped an)
+    Klammern mit Sternchen         Steuerung (if/for)
+    Klammern mit Gleichheitszeichen  Kommentar (erscheint nicht im .tex)
+  Abschnittstitel sind ATS-Standardueberschriften (Kurzprofil,
+  Berufserfahrung, Ausbildung, Kenntnisse). Enthaelt keine
+  personenbezogenen Daten; Inhalte kommen ausschliesslich aus 04_entwurf.md.
+========================================================================== =))
+\documentclass[11pt,a4paper,sans]{moderncv}
+\moderncvstyle{classic}
+\moderncvcolor{blue}
+\usepackage[ngerman]{babel}
+\usepackage[a4paper,scale=0.8]{geometry}
+\usepackage{accsupp}
+\usepackage{enumitem}
+\setlist[itemize]{topsep=2pt,itemsep=0pt,parsep=0pt,partopsep=0pt}
+\setlength{\hintscolumnwidth}{3.4cm}
+\renewcommand*{\namefont}{\fontsize{30}{36}\mdseries\upshape}
+\renewcommand*{\hintfont}{\small\hyphenpenalty=10000\relax}
+((= Text statt Icons: Icon-Glyphen landen sonst als "Envelope" o. ae. im ATS-Extrakt =))
+\renewcommand*{\mobilephonesymbol}{Mobil:~}
+\renewcommand*{\fixedphonesymbol}{Telefon:~}
+\renewcommand*{\emailsymbol}{E-Mail:~}
+\renewcommand*{\homepagesymbol}{Web:~}
+
+\name{((( vorname )))}{((( nachname )))}
+\title{Lebenslauf}
+((* if adresse *))
+\address{((( adresse[0] )))}{((( adresse[1] )))}{}
+((* endif *))
+((* for t in telefon *))
+\phone[mobile]{((( t )))}
+((* endfor *))
+((* for m in email *))
+\email{((( m )))}
+((* endfor *))
+((* for h in homepage *))
+\homepage{((( h )))}
+((* endfor *))
+((* if sonstiges *))
+\extrainfo{((( sonstiges )))}
+((* endif *))
+((* if foto *))
+\photo[120pt][0pt]{((( foto )))}
+((* endif *))
+
+((( vulkanier_gruss )))
+
+\begin{document}
+\makecvtitle
+
+\section{Kurzprofil}
+((* for absatz in kurzprofil *))
+\cvitem{}{((( absatz )))}
+((* endfor *))
+
+\section{Berufserfahrung}
+((* for e in erfahrung *))
+\cvitem{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
+  \begin{itemize}
+((* for p in e.punkte *))
+    \item ((( p )))
+((* endfor *))
+  \end{itemize}((* endif *))}
+((* endfor *))
+
+\section{Ausbildung}
+((* for e in ausbildung *))
+\cvitem{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
+  \begin{itemize}
+((* for p in e.punkte *))
+    \item ((( p )))
+((* endfor *))
+  \end{itemize}((* endif *))}
+((* endfor *))
+
+\section{Kenntnisse}
+((* for s in skills *))
+\cvitem{((( s.label )))}{((( s.text )))}
+((* endfor *))
+\end{document}

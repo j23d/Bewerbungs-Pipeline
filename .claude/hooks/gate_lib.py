@@ -2,7 +2,7 @@
 """Gemeinsame Gate-Logik (nur Standardbibliothek).
 
 Wird von den Hooks (quality_gate.py, freigabe_prompt.py) und von
-render_docx.py genutzt. Bewusst ohne Fremdabhaengigkeiten, damit die Hooks
+render_pdf.py genutzt. Bewusst ohne Fremdabhaengigkeiten, damit die Hooks
 mit dem System-python3 laufen, auch wenn die venv fehlt.
 
 Gate-Bedingungen fuer finalen Output (Stufe 6):
@@ -118,6 +118,7 @@ def freigabefaehige_laeufe(runs_dir=RUNS, firma=None):
 
 
 # Pfadmuster, die das Gate schuetzt.
-RE_FINAL_DOCX = re.compile(r"(^|/)runs/.+/(anschreiben|lebenslauf)_[^/]+\.docx$")
+# Finale Dokumente: PDFs im Lauf und die erzeugten LaTeX-Quellen in <lauf>/latex/.
+RE_FINAL = re.compile(r"(^|/)runs/.+/(anschreiben|lebenslauf)_[^/]+\.(pdf|tex)$")
 RE_FREIGABE = re.compile(r"(^|/)freigabe\.txt$")
 RE_QA = re.compile(r"(^|/)05_qa(_\d+)?\.json$")

@@ -24,8 +24,8 @@ Die Pipeline legt automatisch ein Run-Verzeichnis an und führt dich durch die S
 4. **Erstellung** → Kopfdaten + Anschreiben + Lebenslauf-Inhalt + Quellenliste
 5. **QA** → gemessene Keyword-Abdeckung (Skript) + Halluzination/Ton/Vollständigkeit
    (isolierter Subagent `qa-reviewer`), versioniert als `05_qa_<n>.json`
-6. **Output DOCX** → finale Dateien in die Vorlagen gerendert
-7. **ATS-Parsing-Check** → liest die fertigen DOCX zurück, **misst** die Abdeckung
+6. **Output PDF** → LaTeX-Vorlagen gefüllt und mit LuaLaTeX zu PDF kompiliert
+7. **ATS-Parsing-Check** → liest die fertigen PDFs zurück, **misst** die Abdeckung
    und meldet Parsing-Probleme
 
 - **Rücksprung 5→4** bei durchgefallener QA (max. 3 nicht bestandene Runden).
@@ -42,12 +42,12 @@ Die Pipeline legt automatisch ein Run-Verzeichnis an und führt dich durch die S
 Viele Bewerbungen scheitern schon an der maschinellen Vorauswahl (ATS), bevor ein
 Mensch sie sieht. Ursache ist meist **Format** (Parsing zerlegt zweispaltige
 Layouts, Kopfzeilen, Textboxen falsch), nicht fehlende Qualifikation. Stufe 7
-simuliert dieses Parsen: Sie liest die fertige DOCX so zurück, wie ein ATS es tut,
+simuliert dieses Parsen: Sie liest die fertigen PDFs so zurück, wie ein ATS es tut,
 und liefert einen **gemessenen** statt geschätzten Score plus konkrete
 Format-Warnungen. `ats_extrakt.txt` zeigt, was das ATS tatsächlich „sieht".
 **Grenze:** Optimiert wird nur die Darstellung wahrer Fakten – keine versteckten
 Keywords, kein weißer Text (fliegt bei modernen Rankern/HR auf). Einzige, bewusste
-Ausnahme: ein unsichtbarer Vulkanier-Gruß „🖖 Live Long and Prosper" in der Fußzeile jedes
+Ausnahme: ein unsichtbarer Vulkanier-Gruß „🖖 Live Long and Prosper" am Seitenfuß jedes
 Dokuments. Wer den nicht versteht, ist eh nicht der richtige Arbeitgeber.
 
 ## Struktur
@@ -57,12 +57,14 @@ profil/
   lebenslauf/                 Masterprofil: 1..n Lebenslauf-Versionen ← ablegen
                               (.docx .odt .pages .pdf .txt .md .tex)
   Bilder/                     Bewerbungsfoto (.jpg .png), neuestes wird genutzt ← ablegen
+                              optional Unterschrift.png (unter dem Gruß)
   ergaenzungen.md             automatisch fortgeschriebene Dialog-Antworten
   nachweise/*.pdf             Zeugnisse, Zertifikate                 ← ablegen
 vorlagen/
-  anschreiben.dotx            Layout-Vorlage (docxtpl / Jinja-Felder)
-  lebenslauf.dotx             Layout-Vorlage
-runs/<datum>-<firma>/         Arbeitsverzeichnis pro Lauf (Zwischenstände + finale DOCX)
+  anschreiben.tex.j2          Brief-Vorlage (LaTeX + Jinja2, Begrenzer im Dateikopf)
+  lebenslauf.tex.j2           Lebenslauf-Vorlage (moderncv classic/blue)
+runs/<datum>-<firma>/         Arbeitsverzeichnis pro Lauf (Zwischenstände + finale PDFs,
+                              erzeugte .tex in latex/)
 .claude/
   skills/                     je Pipeline-Stufe ein Skill (+ Orchestrator 'bewerbung')
   agents/qa-reviewer.md       QA-Subagent (Stufe 5)
@@ -71,7 +73,7 @@ runs/<datum>-<firma>/         Arbeitsverzeichnis pro Lauf (Zwischenstände + fin
   hooks/gate_lib.py           gemeinsame Gate-Logik (nur Standardbibliothek)
   scripts/                    Snapshot, Rückschreiben, QA speichern, Rendering, ATS-Check
   settings.json               Hook-Konfiguration
-tests/                        pytest (fiktive Daten, DOCX entstehen zur Laufzeit)
+tests/                        pytest (fiktive Daten, PDFs entstehen zur Laufzeit)
 pyproject.toml, uv.lock       Python-Abhängigkeiten (uv)
 ```
 
@@ -79,7 +81,7 @@ pyproject.toml, uv.lock       Python-Abhängigkeiten (uv)
 Personenbezogene Daten dürfen **nicht** ins Repository gelangen. Dafür gibt es drei
 Verteidigungslinien:
 1. **`.gitignore`** (restriktive Whitelist): `profil/**` und `runs/**` werden pauschal
-   ignoriert; nur Struktur-/Hinweisdateien und die leeren `vorlagen/*.dotx` sind
+   ignoriert; nur Struktur-/Hinweisdateien und die leeren `vorlagen/*.tex.j2` sind
    freigegeben. Dokument-/Bildformate (`*.docx`, `*.pdf`, `*.jpg`, `*.csv`, …) sind
    baumweit gesperrt. Zusätzlich lokale `.gitignore` in `profil/` und `runs/`.
 2. **`.githooks/pre-commit`** (aktiver Wächter): blockiert jeden Commit, der
@@ -104,7 +106,9 @@ git config core.hooksPath .githooks      # PII-Wächter aktivieren
 ```
 
 - System: `python3` (für die Hooks, nur Standardbibliothek), `uv`, `tesseract`,
-  LibreOffice (für `.pages`), optional `pdftotext` (poppler-utils; sonst pypdf).
+  TeX Live mit LuaLaTeX und `moderncv` (z. B. `texlive-luatex`, `texlive-latex-extra`,
+  `texlive-fonts-extra`), LibreOffice (für `.pages`), `pdftotext` (poppler-utils;
+  ATS-Check und Snapshot, sonst pypdf).
 - Vor dem ersten Lauf Lebenslauf(e) in `profil/lebenslauf/` ablegen
   (`.docx`, `.odt`, `.pages`, `.pdf`, `.txt`, `.md`, `.tex`; mehrere Versionen erlaubt),
   Nachweise in `profil/nachweise/` und optional ein Foto in `profil/Bilder/`. Widersprüche zwischen Versionen fragt die

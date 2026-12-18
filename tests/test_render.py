@@ -1,47 +1,72 @@
 # -*- coding: utf-8 -*-
-import pytest
-from docx import Document
+import shutil
 
-import render_docx as rd
+import pytest
+from pypdf import PdfReader
+
+import ats_check
+import render_pdf as rd
 from conftest import ENTWURF, setze_freigabe, setze_qa
+
+latex = pytest.mark.skipif(not shutil.which(rd.LATEX), reason="LuaLaTeX fehlt")
 
 
 def args(run_dir, firma="beispiel-gmbh"):
     return ["--entwurf", str(run_dir / "04_entwurf.md"), "--firma", firma, "--out", str(run_dir)]
 
 
-def test_rendert_mit_gate(run_dir):
-    setze_qa(run_dir)
-    setze_freigabe(run_dir)
-    assert rd.main(args(run_dir)) == 0
-    an = Document(str(run_dir / "anschreiben_beispiel-gmbh.docx"))
-    texte = [p.text for p in an.paragraphs]
-    assert "Beispiel GmbH" in texte
-    assert any(t.startswith("Frau Dr. Beispiel\nHauptstrasse 2") for t in texte)
-    assert "Erster Absatz mit Python und Docker." in texte   # Absatz einzeln
-    assert "Zweiter Absatz." in texte
-    assert texte.count("Sehr geehrte Frau Dr. Beispiel,") == 1
-    lb = "\n".join(p.text for p in Document(str(run_dir / "lebenslauf_beispiel-gmbh.docx")).paragraphs)
-    assert "2020-2026 Muster AG: Entwicklerin\nSchwerpunkt Python" in lb
-    assert "Kubernetes" not in lb                              # Quellen nicht gerendert
-
-
-def test_ohne_freigabe_exit_2(run_dir):
-    setze_qa(run_dir)
-    assert rd.main(args(run_dir)) == 2
-    assert not (run_dir / "anschreiben_beispiel-gmbh.docx").exists()
-
-
-def bereit(run_dir, entwurf):
+def bereit(run_dir, entwurf=ENTWURF):
     (run_dir / "04_entwurf.md").write_text(entwurf, encoding="utf-8")
     setze_qa(run_dir)
     setze_freigabe(run_dir)
+
+
+def text(pdf):
+    return ats_check.pdf_text(str(pdf))
+
+
+# ----------------------------- Entwurf parsen (ohne LaTeX) ----------------- #
+@pytest.mark.parametrize("eintrag, erwartet", [
+    ("2020-2026 Muster AG: Entwicklerin\nSchwerpunkt Python",
+     {"zeit": "2020-2026", "ort": "Muster AG", "titel": "Entwicklerin", "punkte": ["Schwerpunkt Python"]}),
+    ("seit 06/2026 Firma GmbH, Holding Ltd: IT-Coach",
+     {"zeit": "seit 06/2026", "ort": "Firma GmbH, Holding Ltd", "titel": "IT-Coach", "punkte": []}),
+    ("06/2013 – 05/2022 Bibliothek: Entwickler, DevOps",
+     {"zeit": "06/2013 – 05/2022", "ort": "Bibliothek", "titel": "Entwickler, DevOps", "punkte": []}),
+    ("2018 B.Sc. Informatik",
+     {"zeit": "2018", "ort": "", "titel": "B.Sc. Informatik", "punkte": []}),
+    ("Ohne Datum: Titel", {"zeit": "", "ort": "Ohne Datum", "titel": "Titel", "punkte": []}),
+])
+def test_zerlege_eintrag(eintrag, erwartet):
+    assert rd.zerlege_eintrag(eintrag) == erwartet
+
+
+def test_zerlege_kontakt():
+    k = rd.zerlege_kontakt("Musterweg 1, 12345 Musterstadt\n0123 456789, erika@example.org, www.example.org")
+    assert k == {"adresse": ["Musterweg 1", "12345 Musterstadt"], "telefon": ["0123 456789"],
+                 "email": ["erika@example.org"], "homepage": ["www.example.org"]}
+
+
+def test_zerlege_skills():
+    assert rd.zerlege_skills("Sprachen: Deutsch, Englisch\nPython, Docker") == [
+        {"label": "Sprachen", "text": "Deutsch, Englisch"}, {"label": "", "text": "Python, Docker"}]
+
+
+def test_tex_escaped_sonderzeichen():
+    assert rd.tex(r"A & B 100% $5 #1 a_b {x} ~ ^ \ ") == \
+        r"A \& B 100\% \$5 \#1 a\_b \{x\} \textasciitilde{} \textasciicircum{} \textbackslash{} "
 
 
 def test_platzhalter_bricht_ab(run_dir, capsys):
     bereit(run_dir, ENTWURF.replace("Zweiter Absatz.", "Ich bringe [X Jahre] Erfahrung mit."))
     assert rd.main(args(run_dir)) == 1
     assert "[X Jahre]" in capsys.readouterr().err
+
+
+def test_platzhalter_in_lebenslauf_eintrag_bricht_ab(run_dir, capsys):
+    bereit(run_dir, ENTWURF.replace("Schwerpunkt Python", "Schwerpunkt [Technologie]"))
+    assert rd.main(args(run_dir)) == 1
+    assert "[Technologie]" in capsys.readouterr().err
 
 
 def test_fehlende_kopfdaten_brechen_ab(run_dir, capsys):
@@ -63,12 +88,74 @@ def test_fehlender_abschnitt_bricht_ab(run_dir, capsys):
 
 @pytest.mark.parametrize("firma", ["Beispiel GmbH", "beispiel_gmbh", "ä"])
 def test_ungueltiger_slug(run_dir, firma):
-    setze_qa(run_dir)
-    setze_freigabe(run_dir)
+    bereit(run_dir)
     assert rd.main(args(run_dir, firma)) == 1
 
 
-# ----------------------------- Foto ---------------------------------------- #
+def test_ohne_freigabe_exit_2(run_dir):
+    setze_qa(run_dir)
+    assert rd.main(args(run_dir)) == 2
+    assert not (run_dir / "anschreiben_beispiel-gmbh.pdf").exists()
+
+
+# ----------------------------- Rendern (LuaLaTeX) -------------------------- #
+@latex
+def test_rendert_pdfs_mit_inhalt(run_dir):
+    bereit(run_dir)
+    assert rd.main(args(run_dir)) == 0
+    an = text(run_dir / "anschreiben_beispiel-gmbh.pdf")
+    for erwartet in ("Beispiel GmbH", "Frau Dr. Beispiel", "Hauptstrasse 2", "Musterstadt, 4. Dezember 2026",
+                     "Bewerbung als Python-Entwicklerin", "Erster Absatz mit Python und Docker.",
+                     "Zweiter Absatz.", "Mit freundlichen Grüßen"):
+        assert erwartet in an, erwartet
+    assert an.count("Sehr geehrte Frau Dr. Beispiel,") == 1
+    lb = text(run_dir / "lebenslauf_beispiel-gmbh.pdf")
+    for erwartet in ("Erika", "Musterfrau", "erika@example.org", "Kurzprofil", "Berufserfahrung",
+                     "Ausbildung", "Kenntnisse", "Entwicklerin", "Muster AG", "Schwerpunkt Python"):
+        assert erwartet in lb, erwartet
+    assert "Kubernetes" not in an + lb                    # Quellen nicht gerendert
+    assert (run_dir / "latex" / "lebenslauf_beispiel-gmbh.tex").is_file()
+    assert not list((run_dir / "latex").glob("*.aux"))   # Hilfsdateien aufgeraeumt
+
+
+@latex
+def test_sonderzeichen_kompilieren(run_dir):
+    bereit(run_dir, ENTWURF.replace("Zweiter Absatz.", "Zweiter Absatz: 100% C# & R&D_Team {ok} ~ ^."))
+    assert rd.main(args(run_dir)) == 0
+    assert "100% C# & R&D_Team {ok}" in text(run_dir / "anschreiben_beispiel-gmbh.pdf")
+
+
+@latex
+def test_pdfs_sind_a4(run_dir):
+    bereit(run_dir)
+    assert rd.main(args(run_dir)) == 0
+    for name in ("anschreiben", "lebenslauf"):
+        box = PdfReader(str(run_dir / f"{name}_beispiel-gmbh.pdf")).pages[0].mediabox
+        assert (round(float(box.width) * 25.4 / 72), round(float(box.height) * 25.4 / 72)) == (210, 297), name
+
+
+@latex
+def test_vulkanier_gruss_in_beiden_pdfs_und_nicht_im_ats_extrakt(run_dir):
+    bereit(run_dir)
+    assert rd.main(args(run_dir)) == 0
+    for name in ("anschreiben", "lebenslauf"):
+        pdf = run_dir / f"{name}_beispiel-gmbh.pdf"
+        assert rd.VULKANIER_GRUSS in text(pdf), name          # per ActualText mit Emoji
+        sicher, riskant, warnungen = ats_check.extrahiere(str(pdf))
+        assert "Live Long" not in sicher + riskant, name
+        assert warnungen == [], name
+
+
+@latex
+def test_anlagen_werden_gelistet(run_dir):
+    bereit(run_dir, ENTWURF.replace("  gruss: Mit freundlichen Grüßen\n",
+                                    "  gruss: Mit freundlichen Grüßen\n  anlagen:\n    - Lebenslauf\n"))
+    assert rd.main(args(run_dir)) == 0
+    an = text(run_dir / "anschreiben_beispiel-gmbh.pdf")
+    assert "Anlagen" in an and "Lebenslauf" in an
+
+
+# ----------------------------- Foto / Unterschrift ------------------------- #
 def png(pfad, w=2, h=2):
     """Minimales gueltiges PNG (RGB), zur Laufzeit erzeugt."""
     import struct
@@ -97,24 +184,27 @@ def mit_foto(pfad):
                            f"  gruss: Mit freundlichen Grüßen\n  foto: {pfad}\n")
 
 
-def anzahl_bilder(docx_pfad):
-    return len(Document(str(docx_pfad)).inline_shapes)
+def anzahl_bilder(pdf):
+    return sum(len(s.images) for s in PdfReader(str(pdf)).pages)
 
 
-def test_foto_wird_eingebettet(run_dir, profil_mit_foto):
+@latex
+def test_foto_nur_im_lebenslauf(run_dir, profil_mit_foto):
     ctx_an, ctx_lb = rd.baue_kontexte(mit_foto("profil/Bilder/foto.png"), str(profil_mit_foto))
     rd.rendere(ctx_an, ctx_lb, "beispiel-gmbh", str(run_dir))
-    assert anzahl_bilder(run_dir / "lebenslauf_beispiel-gmbh.docx") == 1
-    assert anzahl_bilder(run_dir / "anschreiben_beispiel-gmbh.docx") == 0
+    assert anzahl_bilder(run_dir / "lebenslauf_beispiel-gmbh.pdf") == 1
+    assert anzahl_bilder(run_dir / "anschreiben_beispiel-gmbh.pdf") == 0
 
 
-def test_ohne_foto_kein_bild(run_dir):
-    setze_qa(run_dir)
-    setze_freigabe(run_dir)
-    assert rd.main(args(run_dir)) == 0
-    doc = Document(str(run_dir / "lebenslauf_beispiel-gmbh.docx"))
-    assert len(doc.inline_shapes) == 0
-    assert doc.paragraphs[0].text == "Erika Musterfrau"      # kein leerer Foto-Absatz
+@latex
+def test_unterschrift_nur_im_anschreiben_und_kein_foto(run_dir, profil_mit_foto):
+    png(profil_mit_foto / "Bilder" / "Unterschrift.png")
+    import fotos
+    assert [n for n in fotos.foto_dateien(str(profil_mit_foto))[0] if "Unterschrift" in n] == []
+    ctx_an, ctx_lb = rd.baue_kontexte(ENTWURF, str(profil_mit_foto))
+    rd.rendere(ctx_an, ctx_lb, "beispiel-gmbh", str(run_dir))
+    assert anzahl_bilder(run_dir / "anschreiben_beispiel-gmbh.pdf") == 1
+    assert anzahl_bilder(run_dir / "lebenslauf_beispiel-gmbh.pdf") == 0
 
 
 @pytest.mark.parametrize("pfad, grund", [
@@ -130,36 +220,11 @@ def test_ungueltiges_foto_bricht_ab(run_dir, profil_mit_foto, pfad, grund):
         rd.baue_kontexte(mit_foto(pfad), str(profil_mit_foto))
 
 
-def test_vulkanier_gruss_versteckt_in_beiden_dokumenten(run_dir):
-    setze_qa(run_dir)
-    setze_freigabe(run_dir)
-    assert rd.main(args(run_dir)) == 0
-    for name in ("anschreiben", "lebenslauf"):
-        doc = Document(str(run_dir / f"{name}_beispiel-gmbh.docx"))
-        assert all("Live Long" not in p.text for p in doc.paragraphs), name   # nicht im Fliesstext
-        runs = [r for p in doc.sections[-1].footer.paragraphs
-                for r in p.runs if "Live Long and Prosper" in r.text]
-        assert len(runs) == 1, name
-        assert "\U0001F596" in runs[0].text
-        assert str(runs[0].font.color.rgb) == "FFFFFF" and runs[0].font.size.pt == 1
+def test_latex_fehler_exit_3(run_dir, monkeypatch, capsys):
+    bereit(run_dir)
 
-
-def test_gruss_loest_keine_fusszeilen_warnung_aus(run_dir):
-    import ats_check
-
-    setze_qa(run_dir)
-    setze_freigabe(run_dir)
-    assert rd.main(args(run_dir)) == 0
-    for name in ("anschreiben", "lebenslauf"):
-        _, riskant, warnungen = ats_check.extrahiere(str(run_dir / f"{name}_beispiel-gmbh.docx"))
-        assert not any("Kopf-/Fusszeile" in w for w in warnungen), name
-        assert "Live Long" not in riskant
-
-
-def test_vorlagen_sind_a4(run_dir):
-    setze_qa(run_dir)
-    setze_freigabe(run_dir)
-    assert rd.main(args(run_dir)) == 0
-    for name in ("anschreiben", "lebenslauf"):
-        sec = Document(str(run_dir / f"{name}_beispiel-gmbh.docx")).sections[0]
-        assert (round(sec.page_width.mm), round(sec.page_height.mm)) == (210, 297), name
+    def kaputt(_pfad):
+        raise rd.LatexFehler("x.tex: LaTeX-Fehler (Exit 1).")
+    monkeypatch.setattr(rd, "kompiliere", kaputt)
+    assert rd.main(args(run_dir)) == 3
+    assert "LaTeX-Fehler" in capsys.readouterr().err

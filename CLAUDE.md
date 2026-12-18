@@ -44,14 +44,18 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 - **Bewerbungsfoto:** `./profil/Bilder/` (`.jpg`, `.jpeg`, `.png`). Der Snapshot listet
   die Fotos; der Entwurf nennt das gewählte in `kopfdaten.foto` (Standard: neuestes).
   Ein Foto ist kein Beleg für irgendeine Aussage.
-- **DOCX-Vorlagen:** `./vorlagen/anschreiben.dotx`, `./vorlagen/lebenslauf.dotx`
-  — nur Layout/Struktur, werden erst beim Rendern (Stufe 6) gebraucht.
+- **LaTeX-Vorlagen:** `./vorlagen/anschreiben.tex.j2`, `./vorlagen/lebenslauf.tex.j2`
+  (Jinja2 mit LaTeX-Begrenzern; Lebenslauf mit moderncv) — nur Layout/Struktur,
+  werden erst beim Rendern (Stufe 6) gebraucht; kompiliert wird mit LuaLaTeX.
+- **Unterschrift (optional):** `./profil/Bilder/Unterschrift.(png|jpg)` — wird unter
+  den Gruß des Anschreibens gesetzt; kein Bewerbungsfoto, kein Beleg.
 - **Stellenanzeige:** Trigger pro Lauf, als Argument übergeben
   (Dateipfad, URL oder direkt eingefügter Text).
 
 ## Output-Konvention
 - Arbeitsverzeichnis pro Lauf: `./runs/<YYYY-MM-DD-HHMM>-<firma>/`
-- Finale Dateien: `anschreiben_<firma>.docx` und `lebenslauf_<firma>.docx`
+- Finale Dateien: `anschreiben_<firma>.pdf` und `lebenslauf_<firma>.pdf`
+  (erzeugte LaTeX-Quellen in `latex/` im Run-Verzeichnis)
 - `<firma>` wird kleingeschrieben, ohne Leer-/Sonderzeichen (z. B. `acme-gmbh`).
 - Hilfsskripte laufen mit `uv run .claude/scripts/<skript>.py` (Abhängigkeiten in
   `pyproject.toml`).
@@ -72,9 +76,10 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
    (gemessene Keyword-Abdeckung per `ats_check.py --modus entwurf`; inhaltliche
    Prüfung durch isolierten Subagenten `qa-reviewer`; gespeichert über
    `qa_speichern.py`, das die Regeln durchsetzt)
-6. **Output DOCX** → finale Dateien im Run-Verzeichnis
+6. **Output PDF** → LaTeX-Vorlagen füllen, mit LuaLaTeX zu PDF kompilieren
 7. **ATS-Parsing-Check** → `07_ats.json` + `ats_extrakt.txt`
-   (liest die fertigen DOCX zurück, misst Abdeckung, meldet Parsing-Probleme)
+   (liest die fertigen PDFs per Text-Extraktion zurück, misst Abdeckung, meldet
+   Parsing-Probleme)
 
 ## Kontrollfluss
 - **Rücksprung-Schleife 5→4:** Fällt die QA durch (`bestanden: false`), geht es
@@ -96,14 +101,14 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
   macht QA und Freigabe ungültig.
 - **Quality-Gate:** Stufe 6 läuft nur, wenn QA und Freigabe zum aktuellen Entwurf
   passen. Erzwungen durch den Hook `quality_gate.py` (Write/Edit/Bash) **und**
-  zusätzlich durch `render_docx.py` selbst. `05_qa*.json` entsteht nur über
+  zusätzlich durch `render_pdf.py` selbst. `05_qa*.json` entsteht nur über
   `qa_speichern.py`.
 - **ATS-Parsing-Check (Stufe 7, Warnung-und-Freigabe):** kein hartes Gate. Ein
   Score unter Schwelle oder Parsing-Warnungen führen zu einer deutlichen Warnung,
   die der Mensch bewusst übersteuern kann. ATS-Optimierung bedeutet ausschließlich,
   Wahres maschinenlesbar/relevant darzustellen, niemals Täuschung (kein versteckter
   Text, keine erfundenen Keywords).
-- **Einzige Ausnahme – Vulkanier-Gruß:** `render_docx.py` setzt in die Fußzeile jedes
+- **Einzige Ausnahme – Vulkanier-Gruß:** `render_pdf.py` setzt an den Seitenfuß jedes
   finalen Dokuments unsichtbar (weiß, 1 pt) den Text „🖖 Live Long and Prosper". Das ist vom
   Menschen ausdrücklich gewollt: ein Gruß unter ITlern, kein Keyword, keine
   Tatsachenbehauptung, keine Manipulation. Nicht entfernen, nicht als Finding

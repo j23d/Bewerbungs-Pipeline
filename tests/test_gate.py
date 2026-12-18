@@ -64,7 +64,7 @@ def test_bash_mit_freigabe_blockiert(run_dir):
 
 
 def test_bash_render_ohne_gate_blockiert(run_dir):
-    cmd = f"uv run .claude/scripts/render_docx.py --entwurf {run_dir}/04_entwurf.md --firma x --out {run_dir}"
+    cmd = f"uv run .claude/scripts/render_pdf.py --entwurf {run_dir}/04_entwurf.md --firma x --out {run_dir}"
     r = hook({"tool_name": "Bash", "tool_input": {"command": cmd}})
     assert r.returncode == 2
     assert "QUALITY-GATE" in r.stderr
@@ -73,15 +73,15 @@ def test_bash_render_ohne_gate_blockiert(run_dir):
 def test_bash_render_mit_gate_erlaubt(run_dir):
     setze_qa(run_dir)
     setze_freigabe(run_dir)
-    cmd = f"uv run .claude/scripts/render_docx.py --entwurf {run_dir}/04_entwurf.md --firma x --out {run_dir}"
+    cmd = f"uv run .claude/scripts/render_pdf.py --entwurf {run_dir}/04_entwurf.md --firma x --out {run_dir}"
     assert hook({"tool_name": "Bash", "tool_input": {"command": cmd}}).returncode == 0
 
 
 @pytest.mark.parametrize("cmd", [
-    "uv run render_docx.py",
-    "python3 .claude/scripts/render_docx.py --firma x",
-    "cd /tmp && .venv/bin/python -u .claude/scripts/render_docx.py",
-    "uv run --quiet .claude/scripts/render_docx.py",
+    "uv run render_pdf.py",
+    "python3 .claude/scripts/render_pdf.py --firma x",
+    "cd /tmp && .venv/bin/python -u .claude/scripts/render_pdf.py",
+    "uv run --quiet .claude/scripts/render_pdf.py",
 ])
 def test_bash_render_ohne_pfad_blockiert(cmd):
     r = hook({"tool_name": "Bash", "tool_input": {"command": cmd}})
@@ -89,16 +89,18 @@ def test_bash_render_ohne_pfad_blockiert(cmd):
 
 
 @pytest.mark.parametrize("cmd", [
-    "git add .claude/scripts/render_docx.py",
-    "grep -n Gate .claude/scripts/render_docx.py",
+    "git add .claude/scripts/render_pdf.py",
+    "grep -n Gate .claude/scripts/render_pdf.py",
 ])
 def test_bash_erwaehnung_von_render_erlaubt(cmd):
     assert hook({"tool_name": "Bash", "tool_input": {"command": cmd}}).returncode == 0
 
 
-def test_write_finale_docx_ohne_gate_blockiert(run_dir):
-    r = hook({"tool_name": "Write",
-              "tool_input": {"file_path": str(run_dir / "lebenslauf_beispiel-gmbh.docx")}})
+@pytest.mark.parametrize("rel", ["lebenslauf_beispiel-gmbh.pdf",
+                                 "anschreiben_beispiel-gmbh.pdf",
+                                 "latex/anschreiben_beispiel-gmbh.tex"])
+def test_write_finale_dokumente_ohne_gate_blockiert(run_dir, rel):
+    r = hook({"tool_name": "Write", "tool_input": {"file_path": str(run_dir / rel)}})
     assert r.returncode == 2
 
 

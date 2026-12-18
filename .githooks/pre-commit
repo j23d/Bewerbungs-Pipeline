@@ -21,9 +21,9 @@ while IFS= read -r f; do
     # Alles andere in profil/ oder runs/ ist tabu:
     profil/*|runs/*) verstoss="$verstoss\n  $f" ;;
     # Erlaubte Ausnahme: leere Layout-Vorlagen:
-    vorlagen/*.dotx|vorlagen/*.dotm) : ;;
+    vorlagen/*.tex.j2) : ;;
     # Dokument-/Bild-/Tabellenformate ueberall im Baum:
-    *.docx|*.doc|*.pdf|*.odt|*.rtf|*.xlsx|*.xls|*.csv|*.pages|\
+    *.docx|*.doc|*.pdf|*.odt|*.rtf|*.xlsx|*.xls|*.csv|*.pages|*.tex|\
     *.jpg|*.jpeg|*.png|*.gif|*.bmp|*.tif|*.tiff|*.heic) verstoss="$verstoss\n  $f" ;;
   esac
 done <<EOF

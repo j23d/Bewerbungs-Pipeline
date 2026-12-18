@@ -3,8 +3,8 @@
 
 Greift bei Write/Edit/MultiEdit/NotebookEdit und Bash:
 
-  * Finale DOCX (runs/**/anschreiben_*.docx, runs/**/lebenslauf_*.docx) und
-    jeder Aufruf von render_docx.py: nur bei bestandener QA UND gueltiger
+  * Finale Dokumente (runs/**/anschreiben_*.pdf|.tex, runs/**/lebenslauf_*.pdf|.tex)
+    und jeder Aufruf von render_pdf.py: nur bei bestandener QA UND gueltiger
     Freigabe fuer den aktuellen 04_entwurf.md (siehe gate_lib.py).
   * freigabe.txt: darf Claude weder schreiben noch per Bash anfassen. Nur der
     UserPromptSubmit-Hook freigabe_prompt.py schreibt sie, ausgeloest durch
@@ -18,7 +18,7 @@ Hook nicht die Reparatur blockiert.
 
 Grenze: Der Hook ist eine Leitplanke gegen Versehen und Modell-Drift, keine
 Sandbox. Wer absichtlich verschleiert (z. B. Dateinamen zusammensetzt), kommt
-an einer Mustererkennung vorbei. render_docx.py prueft das Gate deshalb
+an einer Mustererkennung vorbei. render_pdf.py prueft das Gate deshalb
 zusaetzlich selbst.
 """
 import json
@@ -30,13 +30,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_lib  # noqa: E402
 
-RELEVANTE_MUSTER = ("freigabe", "render_docx", "05_qa", "anschreiben_", "lebenslauf_")
+RELEVANTE_MUSTER = ("freigabe", "render_pdf", "05_qa", "anschreiben_", "lebenslauf_")
 SCHREIB_MUSTER = (">", "tee ", "cp ", "mv ", "sed -i", "rm ", "truncate", "dd ")
-# Ausfuehrung von render_docx.py (python/python3/uv run/direkt), nicht blosse
+# Ausfuehrung von render_pdf.py (python/python3/uv run/direkt), nicht blosse
 # Erwaehnung wie in 'git add' oder 'grep'.
 RE_RENDER_AUFRUF = re.compile(
     r"(?:^|[;&|(]\s*|\s)(?:\S*python3?\s+(?:-\S+\s+)*|uv\s+run\s+(?:-\S+\s+)*|\./|/)"
-    r"\S*render_docx\.py\b")
+    r"\S*render_pdf\.py\b")
 
 
 def blockiere(msg):
@@ -62,7 +62,7 @@ def pruefe_datei_tool(pfad, cwd):
     if gate_lib.RE_QA.search(n):
         blockiere("05_qa*.json nicht direkt schreiben. Nutze "
                   "'uv run .claude/scripts/qa_speichern.py --run <lauf> --qa-json <datei>'.")
-    if gate_lib.RE_FINAL_DOCX.search(n):
+    if gate_lib.RE_FINAL.search(n):
         run_dir = os.path.dirname(absolut(pfad, cwd))
         fehler = gate_lib.pruefe_gate(run_dir)
         if fehler:
@@ -98,7 +98,7 @@ def pruefe_bash(cmd, cwd):
     if RE_RENDER_AUFRUF.search(cmd):
         run_dir = run_dir_aus_render_aufruf(cmd, cwd)
         if not run_dir:
-            blockiere("render_docx.py ohne erkennbares --entwurf/--out aufgerufen; "
+            blockiere("render_pdf.py ohne erkennbares --entwurf/--out aufgerufen; "
                       "Gate kann nicht geprueft werden.")
         fehler = gate_lib.pruefe_gate(run_dir)
         if fehler:

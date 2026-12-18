@@ -3,12 +3,17 @@
 
 Ablage: profil/Bilder/ (Gross-/Kleinschreibung egal, damit auch LaTeX-Lebenslaeufe
 mit \\photo{../Bilder/...} direkt aus profil/lebenslauf/ heraus kompilieren).
-Formate: .jpg .jpeg .png (was Word/python-docx sicher einbettet).
+Formate: .jpg .jpeg .png (was LaTeX/graphicx sicher einbettet).
+
+Sonderfall Unterschrift: Dateien, deren Name mit "Unterschrift" beginnt
+(z. B. Unterschrift.png), sind kein Bewerbungsfoto. Sie werden nicht als Foto
+gelistet; render_pdf.py setzt die neueste unter den Gruss des Anschreibens.
 """
 import os
 
 FOTO_FORMATE = (".jpg", ".jpeg", ".png")
 ORDNERNAME = "bilder"  # Vergleich ohne Gross-/Kleinschreibung
+UNTERSCHRIFT_PRAEFIX = "unterschrift"  # Vergleich ohne Gross-/Kleinschreibung
 
 
 def foto_ordner(profil_dir):
@@ -32,11 +37,25 @@ def foto_dateien(profil_dir):
         pfad = os.path.join(ordner, name)
         if name.startswith(".") or name in ("HINWEIS.md", "README.md") or not os.path.isfile(pfad):
             continue
+        if name.lower().startswith(UNTERSCHRIFT_PRAEFIX):
+            continue
         if os.path.splitext(name)[1].lower() in FOTO_FORMATE:
             fotos.append(pfad)
         else:
             uebersprungen.append(name)
     return sorted(fotos, key=os.path.getmtime, reverse=True), uebersprungen
+
+
+def unterschrift_datei(profil_dir):
+    """Neueste Unterschrift-Datei (Unterschrift*.jpg/.jpeg/.png) oder None."""
+    ordner = foto_ordner(profil_dir)
+    if not ordner:
+        return None
+    treffer = [os.path.join(ordner, n) for n in os.listdir(ordner)
+               if n.lower().startswith(UNTERSCHRIFT_PRAEFIX)
+               and os.path.splitext(n)[1].lower() in FOTO_FORMATE
+               and os.path.isfile(os.path.join(ordner, n))]
+    return max(treffer, key=os.path.getmtime) if treffer else None
 
 
 def pruefe_foto(pfad, root, profil_dir):
