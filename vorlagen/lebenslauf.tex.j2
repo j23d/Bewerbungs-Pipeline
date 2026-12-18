@@ -1,0 +1,99 @@
+((= ==========================================================================
+  Generic template: CV (moderncv, classic/blue; LuaLaTeX)
+
+  Filled by .claude/scripts/render_pdf.py with Jinja2. Delimiters:
+    triple round brackets          insert a value (arrives LaTeX-escaped)
+    brackets with asterisks        control flow (if/for)
+    brackets with equals signs     comment (does not appear in the .tex)
+  Section titles are German ATS standard headings (Kurzprofil,
+  Berufserfahrung, Ausbildung, Kenntnisse). Contains no personal data;
+  content comes only from 04_entwurf.md. Values in layout.* come from the
+  optional layout.yaml of the run (defaults in render_pdf.py);
+  e.page_break = page break before the entry.
+========================================================================== =))
+\documentclass[((( layout.font_size )))pt,a4paper,sans]{moderncv}
+\moderncvstyle{classic}
+\moderncvcolor{blue}
+\usepackage[ngerman]{babel}
+\usepackage[a4paper,scale=((( layout.scale )))]{geometry}
+\usepackage{accsupp}
+\usepackage{enumitem}
+\setlist[itemize]{topsep=2pt,itemsep=0pt,parsep=0pt,partopsep=0pt}
+\setlength{\hintscolumnwidth}{3.4cm}
+\renewcommand*{\namefont}{\fontsize{30}{36}\mdseries\upshape}
+\renewcommand*{\hintfont}{\small\hyphenpenalty=10000\relax}
+((= Text labels instead of icons: icon glyphs end up as "Envelope" etc. in the ATS extract =))
+\renewcommand*{\mobilephonesymbol}{Mobil:~}
+\renewcommand*{\fixedphonesymbol}{Telefon:~}
+\renewcommand*{\emailsymbol}{E-Mail:~}
+\renewcommand*{\homepagesymbol}{Web:~}
+
+\name{((( first_name )))}{((( last_name )))}
+\title{Lebenslauf}
+((* if address *))
+\address{((( address[0] )))}{((( address[1] )))}{}
+((* endif *))
+((* for t in phone *))
+\phone[mobile]{((( t )))}
+((* endfor *))
+((* for m in email *))
+\email{((( m )))}
+((* endfor *))
+((* for h in homepage *))
+\homepage{((( h )))}
+((* endfor *))
+((* if extra_info *))
+\extrainfo{((( extra_info )))}
+((* endif *))
+((* if photo *))
+\photo[((( layout.photo_height )))][0pt]{((( photo )))}
+((* endif *))
+
+((( vulcan_salute )))
+((( preview )))
+
+\begin{document}
+\makecvtitle
+
+((* if "Kurzprofil" in layout.break_before *))\clearpage
+((* endif *))
+\section{Kurzprofil}
+((* for paragraph in summary *))
+\cvitem[((( layout.entry_spacing )))]{}{((( paragraph )))}
+((* endfor *))
+
+((* if "Berufserfahrung" in layout.break_before *))\clearpage
+((* endif *))
+\section{Berufserfahrung}
+((* for e in experience *))
+((* if e.page_break *))\clearpage
+((* endif *))
+\cvitem[((( layout.entry_spacing )))]{((( e.period )))}{((* if e.title *))\textbf{((( e.title )))}((* endif *))((* if e.title and e.org *))\newline ((* endif *))((( e.org )))((* if e.bullets *))
+  \begin{itemize}
+((* for p in e.bullets *))
+    \item ((( p )))
+((* endfor *))
+  \end{itemize}((* endif *))}
+((* endfor *))
+
+((* if "Ausbildung" in layout.break_before *))\clearpage
+((* endif *))
+\section{Ausbildung}
+((* for e in education *))
+((* if e.page_break *))\clearpage
+((* endif *))
+\cvitem[((( layout.entry_spacing )))]{((( e.period )))}{((* if e.title *))\textbf{((( e.title )))}((* endif *))((* if e.title and e.org *))\newline ((* endif *))((( e.org )))((* if e.bullets *))
+  \begin{itemize}
+((* for p in e.bullets *))
+    \item ((( p )))
+((* endfor *))
+  \end{itemize}((* endif *))}
+((* endfor *))
+
+((* if "Kenntnisse" in layout.break_before *))\clearpage
+((* endif *))
+\section{Kenntnisse}
+((* for s in skills *))
+\cvitem[((( layout.entry_spacing )))]{((( s.label )))}{((( s.text )))}
+((* endfor *))
+\end{document}

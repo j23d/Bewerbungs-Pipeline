@@ -4,6 +4,8 @@
 *
 !.gitignore
 !nachweise/
+!lebenslauf/
+!Bilder/
 !**/HINWEIS.md
 !**/README.md
 !**/.gitkeep

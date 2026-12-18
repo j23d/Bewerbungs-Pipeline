@@ -11,6 +11,8 @@ profil/**
 # ... aber Struktur-/Hinweisdateien erlauben (keine PII):
 !profil/
 !profil/nachweise/
+!profil/lebenslauf/
+!profil/Bilder/
 !profil/**/HINWEIS.md
 !profil/**/.gitkeep
 !profil/**/README.md
@@ -31,6 +33,8 @@ runs/**
 *.xls
 *.csv
 *.pages
+# LaTeX-Quellen (Lebenslaeufe, erzeugte Bewerbungen) sind PII
+*.tex
 # Bewerbungsfotos / eingescannte Zeugnisse
 *.jpg
 *.jpeg
@@ -43,8 +47,7 @@ runs/**
 
 # --- Erlaubte Ausnahme: LEERE Layout-Vorlagen (nur Jinja-Platzhalter, keine PII) ---
 !vorlagen/
-!vorlagen/*.dotx
-!vorlagen/*.dotm
+!vorlagen/*.tex.j2
 
 # --- Lose Notiz-/Textdateien im Repo-Root sind oft PII (Kandidatennotizen etc.) ---
 # Doku laeuft ueber *.md; echte Projekt-Textdateien bei Bedarf gezielt mit "!" freigeben.

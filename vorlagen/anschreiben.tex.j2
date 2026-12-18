@@ -1,0 +1,84 @@
+((= ==========================================================================
+  Generic template: cover letter (LaTeX, compiled with LuaLaTeX)
+
+  Filled by .claude/scripts/render_pdf.py with Jinja2. Delimiters:
+    triple round brackets          insert a value (arrives LaTeX-escaped)
+    brackets with asterisks        control flow (if/for)
+    brackets with equals signs     comment (does not appear in the .tex)
+  Contains no personal data. Change the layout here; content comes only
+  from 04_entwurf.md. Values in layout.* come from the optional layout.yaml
+  of the run (defaults in render_pdf.py).
+========================================================================== =))
+\documentclass[((( layout.font_size )))pt,a4paper]{article}
+\usepackage[ngerman]{babel}
+\usepackage{fontspec}
+\usepackage[a4paper,((( layout.margins )))]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{accsupp}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{
+  pdfauthor   = {((( sender_name )))},
+  pdftitle    = {((( subject )))},
+  pdfsubject  = {Anschreiben},
+  pdfcreator  = {LuaLaTeX}}
+
+\definecolor{namecolor}{RGB}{56,115,179}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{((( layout.parskip )))}
+
+((( vulcan_salute )))
+((( preview )))
+
+\begin{document}
+\sffamily
+\hfill%
+\begin{minipage}[t]{.6\textwidth}
+  \raggedleft
+  {\bfseries\color{namecolor}((( sender_name )))}\\[.35ex]
+  \small\itshape
+  ((( sender_contact )))
+\end{minipage}\par
+\vspace{1em}
+{\color{namecolor}\rule{\textwidth}{.25ex}}\par
+\begin{minipage}[t]{.55\textwidth}
+  \raggedright
+  {\tiny ((( return_line )))}\par
+  \vspace{.8em}
+  \small
+  ((( recipient )))
+\end{minipage}%
+\hfill%
+\begin{minipage}[t]{.4\textwidth}
+  \raggedleft\small
+  ((( place ))), ((( date )))
+\end{minipage}\par
+\vspace{1.5em}
+
+{\bfseries\large\color{namecolor}((( subject )))}\par
+\vspace{1em}
+
+((( salutation )))\par
+
+((( letter_text )))
+
+\vspace{.5em}
+((( closing )))\par
+((* if signature *))
+\includegraphics[height=1.4cm]{((( signature )))}\par
+((* else *))
+\vspace{1.5em}
+((* endif *))
+((( sender_name )))
+((* if attachments *))
+
+\vfill
+{\slshape\bfseries Anlagen}\par
+\vspace{-.6em}
+((* for a in attachments *))
+{\slshape ((( a )))}\par
+\vspace{-.8em}
+((* endfor *))
+((* endif *))
+\end{document}
