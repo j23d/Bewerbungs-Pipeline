@@ -47,8 +47,18 @@ Erwartetes Format von 04_entwurf.md:
 Unterschrift: liegt in profil/Bilder/ eine Datei "Unterschrift.(png|jpg|jpeg)",
 wird sie unter dem Gruss eingesetzt (kein Beleg, nur Bild).
 
+Layout (optional): <run>/layout.yaml mit wenigen Schaltern (Schriftgroesse,
+Abstaende, Raender, Fotogroesse, Seitenumbrueche), siehe LAYOUT_SCHALTER.
+Enthaelt keinen Text, der gedruckt wird; unterliegt daher nicht QA/Freigabe.
+Unbekannte Schluessel oder Werte brechen ab (Exit 4), damit Tippfehler
+nicht still ignoriert werden.
+
+Nach erfolgreichem Rendern liegt eine Kopie des Entwurfs als
+04_entwurf_gerendert.md im Lauf (Vergleichsbasis fuer Nachbesserungen).
+
 Exit: 0 = beide PDFs erstellt, 1 = Entwurf unvollstaendig/ungueltig,
-2 = Gate verweigert, 3 = LaTeX-Fehler (Log-Auszug auf stderr).
+2 = Gate verweigert, 3 = LaTeX-Fehler (Log-Auszug auf stderr),
+4 = layout.yaml fehlerhaft.
 
 Aufruf:
   uv run .claude/scripts/render_pdf.py --entwurf runs/<lauf>/04_entwurf.md \
@@ -86,6 +96,38 @@ VULKANIER_LATEX = (
     r"\BeginAccSupp{method=hex,ActualText=FEFFD83DDD96}V\EndAccSupp{} Live Long and Prosper}}}"
 )
 
+# Sichtbares Wasserzeichen fuer Vorschau-PDFs (vorschau.py); nie in finalen Dokumenten.
+VORSCHAU_LATEX = (
+    r"\AddToHook{shipout/background}{\put(0.5\paperwidth,-0.55\paperheight)"
+    r"{\makebox[0pt]{\rotatebox{45}{\color{black!12}\fontsize{80pt}{80pt}\selectfont"
+    r"\bfseries ENTWURF}}}}"
+)
+
+LAYOUT = "layout.yaml"
+GERENDERT = "04_entwurf_gerendert.md"
+# Erlaubte Schalter: Name -> (Standard, erlaubte Werte bzw. (min, max)).
+LAYOUT_SCHALTER = {
+    "anschreiben": {
+        "schriftgroesse": (11, [10, 11, 12]),
+        "absatzabstand": ("normal", ["eng", "normal", "weit"]),
+        "raender": ("normal", ["eng", "normal", "weit"]),
+    },
+    "lebenslauf": {
+        "schriftgroesse": (11, [10, 11, 12]),
+        "raender": ("normal", ["eng", "normal", "weit"]),
+        "eintragsabstand": ("normal", ["eng", "normal", "weit"]),
+        "foto_hoehe_cm": (4.2, (2.5, 5.5)),
+        "seitenumbruch_vor": ([], None),
+    },
+}
+AN_ABSATZ = {"eng": "0.3em", "normal": "0.6em", "weit": "0.9em"}
+AN_RAENDER = {"eng": "top=1cm,bottom=1cm,left=2cm,right=1.5cm",
+              "normal": "top=1.5cm,bottom=1.5cm,left=2.5cm,right=2cm",
+              "weit": "top=2cm,bottom=2cm,left=2.5cm,right=2.5cm"}
+LB_RAENDER = {"eng": "0.85", "normal": "0.8", "weit": "0.75"}
+LB_EINTRAG = {"eng": "0em", "normal": ".25em", "weit": ".6em"}
+LB_ABSCHNITTE = ["Kurzprofil", "Berufserfahrung", "Ausbildung", "Kenntnisse"]
+
 PFLICHT_KOPFDATEN = ["absender_name", "absender_kontakt", "firma_name", "firma_adresse",
                      "ort", "datum", "betreff", "anrede", "gruss"]
 RE_PLATZHALTER = re.compile(r"\[[^\]\n]{1,80}\]")
@@ -109,6 +151,10 @@ class EntwurfFehler(Exception):
 
 
 class LatexFehler(Exception):
+    pass
+
+
+class LayoutFehler(Exception):
     pass
 
 
@@ -299,6 +345,93 @@ def pruefe_platzhalter(*kontexte):
 
 
 # --------------------------------------------------------------------------- #
+# Layout (layout.yaml)
+# --------------------------------------------------------------------------- #
+def layout_standard():
+    return {art: {k: (list(v[0]) if isinstance(v[0], list) else v[0])
+                  for k, v in schalter.items()}
+            for art, schalter in LAYOUT_SCHALTER.items()}
+
+
+def lade_layout(run_dir):
+    """Liest <run>/layout.yaml (optional) und prueft jeden Schalter.
+    Liefert {"anschreiben": {...}, "lebenslauf": {...}} mit Standardwerten."""
+    ergebnis = layout_standard()
+    pfad = os.path.join(run_dir, LAYOUT)
+    if not os.path.isfile(pfad):
+        return ergebnis
+    try:
+        with open(pfad, encoding="utf-8") as f:
+            daten = yaml.safe_load(f) or {}
+    except yaml.YAMLError as e:
+        raise LayoutFehler(f"{LAYOUT} ist kein gueltiges YAML: {e}") from e
+    if not isinstance(daten, dict):
+        raise LayoutFehler(f"{LAYOUT}: erwartet 'anschreiben:' und/oder 'lebenslauf:'.")
+    fehler = []
+    for art, werte in daten.items():
+        if art not in LAYOUT_SCHALTER:
+            fehler.append(f"unbekannter Bereich '{art}' (erlaubt: anschreiben, lebenslauf)")
+            continue
+        if werte is None:
+            continue
+        if not isinstance(werte, dict):
+            fehler.append(f"'{art}' muss Schalter enthalten")
+            continue
+        for name, wert in werte.items():
+            if name not in LAYOUT_SCHALTER[art]:
+                fehler.append(f"{art}.{name}: unbekannter Schalter (erlaubt: "
+                              + ", ".join(LAYOUT_SCHALTER[art]) + ")")
+                continue
+            _, erlaubt = LAYOUT_SCHALTER[art][name]
+            if name == "seitenumbruch_vor":
+                liste = [wert] if isinstance(wert, str) else wert
+                if not isinstance(liste, list) or not all(isinstance(x, str) and x.strip() for x in liste):
+                    fehler.append(f"{art}.{name}: Liste von Abschnitts- oder Eintragsnamen erwartet")
+                    continue
+                wert = [x.strip() for x in liste]
+            elif isinstance(erlaubt, tuple):
+                if isinstance(wert, bool) or not isinstance(wert, (int, float)) \
+                        or not erlaubt[0] <= wert <= erlaubt[1]:
+                    fehler.append(f"{art}.{name}: Zahl zwischen {erlaubt[0]} und {erlaubt[1]} erwartet")
+                    continue
+            elif wert not in erlaubt:
+                fehler.append(f"{art}.{name}: '{wert}' nicht erlaubt (erlaubt: "
+                              + ", ".join(str(x) for x in erlaubt) + ")")
+                continue
+            ergebnis[art][name] = wert
+    if fehler:
+        raise LayoutFehler(f"{LAYOUT}: " + "; ".join(fehler))
+    return ergebnis
+
+
+def passt_zu_eintrag(suche, e):
+    s = suche.casefold()
+    return s in e["ort"].casefold() or s in e["titel"].casefold()
+
+
+def seitenumbrueche(ctx_lb, wuensche):
+    """Ordnet jeden Wunsch einem Abschnitt oder Eintrag zu.
+    Liefert (abschnitte, {(liste, index)}); Unbekanntes -> LayoutFehler."""
+    abschnitte, eintraege_, fehlend = set(), set(), []
+    for w in wuensche:
+        treffer = [a for a in LB_ABSCHNITTE if a.casefold() == w.casefold()]
+        if treffer:
+            abschnitte.add(treffer[0])
+            continue
+        gefunden = [(liste, i) for liste in ("erfahrung", "ausbildung")
+                    for i, e in enumerate(ctx_lb[liste]) if passt_zu_eintrag(w, e)]
+        if len(gefunden) == 1:
+            eintraege_.add(gefunden[0])
+        elif gefunden:
+            fehlend.append(f"'{w}' passt auf {len(gefunden)} Eintraege, bitte genauer")
+        else:
+            fehlend.append(f"'{w}' passt auf keinen Abschnitt und keinen Eintrag")
+    if fehlend:
+        raise LayoutFehler(f"{LAYOUT} lebenslauf.seitenumbruch_vor: " + "; ".join(fehlend))
+    return abschnitte, eintraege_
+
+
+# --------------------------------------------------------------------------- #
 # LaTeX erzeugen und kompilieren
 # --------------------------------------------------------------------------- #
 def tex(s):
@@ -336,8 +469,11 @@ def kopiere_bild(quelle, build_dir, name):
     return ziel
 
 
-def tex_quellen(ctx_an, ctx_lb, build_dir):
+def tex_quellen(ctx_an, ctx_lb, build_dir, layout=None, vorschau=False):
     """Erzeugt die beiden LaTeX-Quelltexte (Bilder werden nach build_dir kopiert)."""
+    layout = layout or layout_standard()
+    la, ll = layout["anschreiben"], layout["lebenslauf"]
+    umbruch_abschnitte, umbruch_eintraege = seitenumbrueche(ctx_lb, ll["seitenumbruch_vor"])
     env = jinja_umgebung()
     an = escape_tief({k: v for k, v in ctx_an.items() if k != "unterschrift_pfad"})
     an["absender_kontakt"] = r"\newline ".join(an["absender_kontakt"])
@@ -345,11 +481,24 @@ def tex_quellen(ctx_an, ctx_lb, build_dir):
     an["anschreiben_text"] = "\n\n".join(an["anschreiben_text"])
     an["unterschrift"] = kopiere_bild(ctx_an.get("unterschrift_pfad"), build_dir, "unterschrift")
     an["vulkanier_gruss"] = VULKANIER_LATEX
+    an["vorschau"] = VORSCHAU_LATEX if vorschau else ""
+    an["layout"] = {"schriftgroesse": la["schriftgroesse"],
+                    "absatzabstand": AN_ABSATZ[la["absatzabstand"]],
+                    "raender": AN_RAENDER[la["raender"]]}
 
     lb = escape_tief({k: v for k, v in ctx_lb.items() if k != "foto_pfad"})
     lb["sonstiges"] = ""
     lb["foto"] = kopiere_bild(ctx_lb.get("foto_pfad"), build_dir, "foto")
     lb["vulkanier_gruss"] = VULKANIER_LATEX
+    lb["vorschau"] = VORSCHAU_LATEX if vorschau else ""
+    for liste in ("erfahrung", "ausbildung"):
+        for i, e in enumerate(lb[liste]):
+            e["umbruch"] = (liste, i) in umbruch_eintraege
+    lb["layout"] = {"schriftgroesse": ll["schriftgroesse"],
+                    "raender": LB_RAENDER[ll["raender"]],
+                    "eintragsabstand": LB_EINTRAG[ll["eintragsabstand"]],
+                    "foto_hoehe": f"{ll['foto_hoehe_cm']}cm",
+                    "umbruch_vor": sorted(umbruch_abschnitte)}
     return env.get_template(TPL_AN).render(**an), env.get_template(TPL_LB).render(**lb)
 
 
@@ -384,17 +533,21 @@ def aufraeumen(build_dir):
             os.remove(os.path.join(build_dir, name))
 
 
-def rendere(ctx_an, ctx_lb, firma, out):
+def rendere(ctx_an, ctx_lb, firma, out, layout=None, vorschau=False):
+    """Final: <out>/<art>_<firma>.pdf (Quellen in <out>/latex/).
+    Vorschau: <out>/<art>.pdf mit Wasserzeichen (Quellen in <out>/latex/);
+    out ist dann das Vorschau-Verzeichnis."""
     build_dir = os.path.join(out, "latex")
     os.makedirs(build_dir, exist_ok=True)
-    quelle_an, quelle_lb = tex_quellen(ctx_an, ctx_lb, build_dir)
+    quelle_an, quelle_lb = tex_quellen(ctx_an, ctx_lb, build_dir, layout, vorschau)
     pfade = []
     for quelle, praefix in ((quelle_an, "anschreiben"), (quelle_lb, "lebenslauf")):
-        tex_pfad = os.path.join(build_dir, f"{praefix}_{firma}.tex")
+        name = praefix if vorschau else f"{praefix}_{firma}"
+        tex_pfad = os.path.join(build_dir, f"{name}.tex")
         with open(tex_pfad, "w", encoding="utf-8") as f:
             f.write(quelle)
         pdf = kompiliere(tex_pfad)
-        ziel = os.path.join(out, f"{praefix}_{firma}.pdf")
+        ziel = os.path.join(out, f"{name}.pdf")
         shutil.move(pdf, ziel)
         pfade.append(ziel)
     aufraeumen(build_dir)
@@ -431,10 +584,16 @@ def main(argv=None):
         return 1
 
     try:
-        pfade = rendere(ctx_an, ctx_lb, args.firma, run_dir)
+        layout = lade_layout(run_dir)
+        pfade = rendere(ctx_an, ctx_lb, args.firma, run_dir, layout)
+    except LayoutFehler as e:
+        print(f"FEHLER: {e}", file=sys.stderr)
+        return 4
     except LatexFehler as e:
         print(f"FEHLER: {e}", file=sys.stderr)
         return 3
+    with open(os.path.join(run_dir, GERENDERT), "w", encoding="utf-8") as f:
+        f.write(md)
     print("Erstellt:\n  " + "\n  ".join(pfade))
     return 0
 

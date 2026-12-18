@@ -228,3 +228,116 @@ def test_latex_fehler_exit_3(run_dir, monkeypatch, capsys):
     monkeypatch.setattr(rd, "kompiliere", kaputt)
     assert rd.main(args(run_dir)) == 3
     assert "LaTeX-Fehler" in capsys.readouterr().err
+
+
+# ----------------------------- Layout (layout.yaml) ------------------------ #
+def quellen(run_dir, layout=None, vorschau=False):
+    ctx_an, ctx_lb = rd.baue_kontexte(ENTWURF)
+    return rd.tex_quellen(ctx_an, ctx_lb, str(run_dir), layout, vorschau)
+
+
+def layout(run_dir, text):
+    (run_dir / "layout.yaml").write_text(text, encoding="utf-8")
+    return rd.lade_layout(str(run_dir))
+
+
+def test_ohne_layout_standardwerte(run_dir):
+    an, lb = quellen(run_dir, rd.lade_layout(str(run_dir)))
+    assert r"\documentclass[11pt,a4paper]{article}" in an
+    assert "top=1.5cm,bottom=1.5cm,left=2.5cm,right=2cm" in an
+    assert r"\setlength{\parskip}{0.6em}" in an
+    assert "scale=0.8" in lb and r"\cvitem[.25em]" in lb
+    assert r"\clearpage" not in lb and "ENTWURF" not in an + lb
+
+
+def test_layout_wirkt(run_dir):
+    lay = layout(run_dir, "anschreiben:\n  schriftgroesse: 10\n  absatzabstand: eng\n  raender: eng\n"
+                          "lebenslauf:\n  schriftgroesse: 12\n  raender: weit\n  eintragsabstand: eng\n")
+    an, lb = quellen(run_dir, lay)
+    assert r"\documentclass[10pt,a4paper]{article}" in an
+    assert r"\setlength{\parskip}{0.3em}" in an and "left=2cm,right=1.5cm" in an
+    assert r"\documentclass[12pt,a4paper,sans]{moderncv}" in lb
+    assert "scale=0.75" in lb and r"\cvitem[0em]" in lb
+
+
+@pytest.mark.parametrize("wunsch, vor", [
+    ("Ausbildung", r"\section{Ausbildung}"),
+    ("test gmbh", r"\cvitem[.25em]{2018-2020}"),     # Teil der Firma, ohne Gross/Klein
+])
+def test_seitenumbruch(run_dir, wunsch, vor):
+    lay = layout(run_dir, f"lebenslauf:\n  seitenumbruch_vor:\n    - {wunsch}\n")
+    _, lb = quellen(run_dir, lay)
+    assert lb.count(r"\clearpage") == 1
+    assert lb.index(r"\clearpage") < lb.index(vor) < lb.index(r"\clearpage") + 60
+
+
+@pytest.mark.parametrize("text, grund", [
+    ("anschreiben:\n  schriftgroese: 10\n", "unbekannter Schalter"),
+    ("briefkopf:\n  x: 1\n", "unbekannter Bereich"),
+    ("anschreiben:\n  schriftgroesse: 14\n", "nicht erlaubt"),
+    ("lebenslauf:\n  foto_hoehe_cm: 9\n", "zwischen"),
+    ("lebenslauf:\n  foto_hoehe_cm: ja\n", "zwischen"),
+    ("lebenslauf: [x\n", "kein gueltiges YAML"),
+])
+def test_layout_fehler(run_dir, text, grund):
+    with pytest.raises(rd.LayoutFehler, match=grund):
+        layout(run_dir, text)
+
+
+@pytest.mark.parametrize("wunsch, grund", [("Kubernetes", "keinen"), ("in", "Eintraege, bitte genauer")])
+def test_seitenumbruch_unbekannt_oder_mehrdeutig(run_dir, wunsch, grund):
+    lay = layout(run_dir, f"lebenslauf:\n  seitenumbruch_vor: {wunsch}\n")
+    with pytest.raises(rd.LayoutFehler, match=grund):
+        quellen(run_dir, lay)
+
+
+def test_layout_fehler_exit_4_ohne_neue_freigabe(run_dir):
+    bereit(run_dir)
+    layout_datei = run_dir / "layout.yaml"
+    layout_datei.write_text("anschreiben:\n  farbe: rot\n", encoding="utf-8")
+    assert rd.main(args(run_dir)) == 4
+
+
+def test_layout_aendert_freigabe_nicht(run_dir):
+    import gate_lib
+    bereit(run_dir)
+    layout(run_dir, "anschreiben:\n  schriftgroesse: 10\n")
+    assert gate_lib.pruefe_gate(str(run_dir)) == []
+
+
+@latex
+def test_rendern_speichert_vergleichsbasis(run_dir):
+    bereit(run_dir)
+    assert rd.main(args(run_dir)) == 0
+    assert (run_dir / rd.GERENDERT).read_text(encoding="utf-8") == ENTWURF
+
+
+# ----------------------------- Vorschau ------------------------------------ #
+import vorschau  # noqa: E402
+
+
+def test_vorschau_quellen_mit_wasserzeichen(run_dir):
+    an, lb = quellen(run_dir, vorschau=True)
+    assert "ENTWURF" in an and "ENTWURF" in lb
+
+
+@latex
+def test_vorschau_ohne_gate_mit_wasserzeichen(run_dir):
+    # keine QA, keine Freigabe
+    assert vorschau.main(["--run", str(run_dir)]) == 0
+    v = run_dir / "vorschau"
+    for name in ("anschreiben", "lebenslauf"):          # gedrehter Text: pypdf statt pdftotext
+        assert "ENTWURF" in PdfReader(str(v / f"{name}.pdf")).pages[0].extract_text(), name
+    assert "Schwerpunkt Python" in text(v / "lebenslauf.pdf")
+    assert not list(run_dir.glob("anschreiben_*.pdf"))   # nichts Finales
+    import gate_lib
+    assert not gate_lib.RE_FINAL.search(str(v / "anschreiben.pdf"))
+    assert not gate_lib.RE_FINAL.search(str(v / "latex" / "anschreiben.tex"))
+
+
+def test_vorschau_meldet_fehler(run_dir):
+    (run_dir / "04_entwurf.md").write_text(ENTWURF.replace("Zweiter Absatz.", "[X]"), encoding="utf-8")
+    assert vorschau.main(["--run", str(run_dir)]) == 1
+    (run_dir / "04_entwurf.md").write_text(ENTWURF, encoding="utf-8")
+    (run_dir / "layout.yaml").write_text("x: 1\n", encoding="utf-8")
+    assert vorschau.main(["--run", str(run_dir)]) == 4

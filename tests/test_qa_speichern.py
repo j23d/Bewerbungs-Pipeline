@@ -73,3 +73,14 @@ def test_veraltete_keyword_messung_wird_abgelehnt(run_dir, tmp_path):
 def test_ungueltiges_qa_json(run_dir, tmp_path, daten):
     keywords(run_dir)
     assert lauf(run_dir, tmp_path, daten) == 1
+
+
+def test_nachbesserung_nach_bestandener_runde_hat_neues_kontingent(run_dir, tmp_path):
+    keywords(run_dir, belegt_fehlend=["Docker"])
+    assert lauf(run_dir, tmp_path, OK) == 4          # Fehlrunde vor dem Bestehen
+    keywords(run_dir)
+    assert lauf(run_dir, tmp_path, OK) == 0          # bestanden
+    keywords(run_dir, belegt_fehlend=["Docker"])
+    assert [lauf(run_dir, tmp_path, OK) for _ in range(3)] == [4, 4, 5]
+    qa = json.loads((run_dir / "05_qa.json").read_text(encoding="utf-8"))
+    assert qa["runde"] == 5 and qa["fehlrunden"] == 3

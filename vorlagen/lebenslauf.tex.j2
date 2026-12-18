@@ -8,12 +8,14 @@
   Abschnittstitel sind ATS-Standardueberschriften (Kurzprofil,
   Berufserfahrung, Ausbildung, Kenntnisse). Enthaelt keine
   personenbezogenen Daten; Inhalte kommen ausschliesslich aus 04_entwurf.md.
+  Werte in layout.* stammen aus der optionalen layout.yaml des Laufs
+  (Standardwerte in render_pdf.py); e.umbruch = Seitenumbruch vor dem Eintrag.
 ========================================================================== =))
-\documentclass[11pt,a4paper,sans]{moderncv}
+\documentclass[((( layout.schriftgroesse )))pt,a4paper,sans]{moderncv}
 \moderncvstyle{classic}
 \moderncvcolor{blue}
 \usepackage[ngerman]{babel}
-\usepackage[a4paper,scale=0.8]{geometry}
+\usepackage[a4paper,scale=((( layout.raender )))]{geometry}
 \usepackage{accsupp}
 \usepackage{enumitem}
 \setlist[itemize]{topsep=2pt,itemsep=0pt,parsep=0pt,partopsep=0pt}
@@ -44,22 +46,29 @@
 \extrainfo{((( sonstiges )))}
 ((* endif *))
 ((* if foto *))
-\photo[120pt][0pt]{((( foto )))}
+\photo[((( layout.foto_hoehe )))][0pt]{((( foto )))}
 ((* endif *))
 
 ((( vulkanier_gruss )))
+((( vorschau )))
 
 \begin{document}
 \makecvtitle
 
+((* if "Kurzprofil" in layout.umbruch_vor *))\clearpage
+((* endif *))
 \section{Kurzprofil}
 ((* for absatz in kurzprofil *))
-\cvitem{}{((( absatz )))}
+\cvitem[((( layout.eintragsabstand )))]{}{((( absatz )))}
 ((* endfor *))
 
+((* if "Berufserfahrung" in layout.umbruch_vor *))\clearpage
+((* endif *))
 \section{Berufserfahrung}
 ((* for e in erfahrung *))
-\cvitem{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
+((* if e.umbruch *))\clearpage
+((* endif *))
+\cvitem[((( layout.eintragsabstand )))]{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
   \begin{itemize}
 ((* for p in e.punkte *))
     \item ((( p )))
@@ -67,9 +76,13 @@
   \end{itemize}((* endif *))}
 ((* endfor *))
 
+((* if "Ausbildung" in layout.umbruch_vor *))\clearpage
+((* endif *))
 \section{Ausbildung}
 ((* for e in ausbildung *))
-\cvitem{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
+((* if e.umbruch *))\clearpage
+((* endif *))
+\cvitem[((( layout.eintragsabstand )))]{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
   \begin{itemize}
 ((* for p in e.punkte *))
     \item ((( p )))
@@ -77,8 +90,10 @@
   \end{itemize}((* endif *))}
 ((* endfor *))
 
+((* if "Kenntnisse" in layout.umbruch_vor *))\clearpage
+((* endif *))
 \section{Kenntnisse}
 ((* for s in skills *))
-\cvitem{((( s.label )))}{((( s.text )))}
+\cvitem[((( layout.eintragsabstand )))]{((( s.label )))}{((( s.text )))}
 ((* endfor *))
 \end{document}

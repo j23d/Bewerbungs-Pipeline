@@ -56,6 +56,13 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 - Arbeitsverzeichnis pro Lauf: `./runs/<YYYY-MM-DD-HHMM>-<firma>/`
 - Finale Dateien: `anschreiben_<firma>.pdf` und `lebenslauf_<firma>.pdf`
   (erzeugte LaTeX-Quellen in `latex/` im Run-Verzeichnis)
+- Optional `layout.yaml` im Lauf: Layout-Schalter (Schriftgröße, Abstände, Ränder,
+  Fotohöhe, Seitenumbrüche); enthält keinen gedruckten Text, braucht daher weder
+  QA noch Freigabe.
+- `04_entwurf_gerendert.md`: Kopie des zuletzt gerenderten Entwurfs
+  (Vergleichsbasis für Nachbesserungen).
+- `vorschau/`: Vorschau-PDFs mit Wasserzeichen „ENTWURF" (`vorschau.py`), nicht
+  versandfähig, ohne Gate.
 - `<firma>` wird kleingeschrieben, ohne Leer-/Sonderzeichen (z. B. `acme-gmbh`).
 - Hilfsskripte laufen mit `uv run .claude/scripts/<skript>.py` (Abhängigkeiten in
   `pyproject.toml`).
@@ -84,8 +91,12 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 ## Kontrollfluss
 - **Rücksprung-Schleife 5→4:** Fällt die QA durch (`bestanden: false`), geht es
   mit den Findings aus `05_qa.json` zurück zu Stufe 4. Maximal **3** nicht
-  bestandene Runden (`qa_speichern.py` zählt anhand von `05_qa_<n>.json`), danach
-  Stop mit Bericht an den Menschen.
+  bestandene Runden seit der letzten bestandenen (`qa_speichern.py` zählt anhand
+  von `05_qa_<n>.json`), danach Stop mit Bericht an den Menschen.
+- **Nachbessern (Skill `nachbessern`, `/nachbessern`):** Änderungen an einem fertigen
+  Lauf ohne die Stufen 1–4. Layout → `layout.yaml`, neu rendern (Freigabe bleibt).
+  Inhalt → gezielte Änderung in `04_entwurf.md`, dann Stufe 5, Freigabe, Stufe 6
+  und 7. Neue Aussagen brauchen wie immer einen Beleg.
 - **Keyword-Findings:** Nur ein Keyword, das laut `02_abgleich.md` belegt ist und im
   Entwurf fehlt, löst die Schleife aus. Unbelegte fehlende Keywords sind reine Info
   für den Menschen und werden **nie** ergänzt.

@@ -28,7 +28,7 @@ Die Pipeline legt automatisch ein Run-Verzeichnis an und führt dich durch die S
 7. **ATS-Parsing-Check** → liest die fertigen PDFs zurück, **misst** die Abdeckung
    und meldet Parsing-Probleme
 
-- **Rücksprung 5→4** bei durchgefallener QA (max. 3 nicht bestandene Runden).
+- **Rücksprung 5→4** bei durchgefallener QA (max. 3 nicht bestandene Runden in Folge).
   Ein fehlendes Keyword löst ihn nur aus, wenn es belegt ist.
 - **Freigabe:** Du tippst im Chat **`Freigabe`** (oder `Freigabe <firma>`). Ein Hook
   hält den Hash des freigegebenen Entwurfs fest; jede spätere Änderung macht die
@@ -49,6 +49,37 @@ Format-Warnungen. `ats_extrakt.txt` zeigt, was das ATS tatsächlich „sieht".
 Keywords, kein weißer Text (fliegt bei modernen Rankern/HR auf). Einzige, bewusste
 Ausnahme: ein unsichtbarer Vulkanier-Gruß „🖖 Live Long and Prosper" am Seitenfuß jedes
 Dokuments. Wer den nicht versteht, ist eh nicht der richtige Arbeitgeber.
+
+## Nachbessern (ohne neuen Lauf)
+```
+/nachbessern [<lauf>] [was geändert werden soll]
+```
+- **Layout** (Schriftgröße, Abstände, Ränder, Fotogröße, Seitenumbruch): landet in
+  `runs/<lauf>/layout.yaml` und wird direkt neu gerendert. Keine neue QA, keine neue
+  Freigabe, weil sich kein Wort ändert. Beispiel:
+  ```yaml
+  anschreiben:
+    schriftgroesse: 10        # 10 | 11 | 12
+    absatzabstand: eng        # eng | normal | weit
+    raender: normal           # eng | normal | weit
+  lebenslauf:
+    schriftgroesse: 11        # 10 | 11 | 12
+    raender: normal           # eng | normal | weit
+    eintragsabstand: eng      # eng | normal | weit
+    foto_hoehe_cm: 3.5        # 2.5 bis 5.5
+    seitenumbruch_vor:        # Abschnitt oder Teil von Firma/Titel eines Eintrags
+      - Ausbildung
+  ```
+- **Text:** Claude ändert nur die genannte Stelle in `04_entwurf.md` und zeigt
+  Vorher/Nachher. Danach laufen nur QA, Freigabe und Rendern, nicht die Stufen 1–4.
+- **Selbst bearbeiten, ohne LaTeX:** `04_entwurf.md` (Markdown) im Editor öffnen und
+  die Vorschau starten:
+  ```
+  uv run .claude/scripts/vorschau.py --run runs/<lauf> --beobachten --oeffnen
+  ```
+  Bei jedem Speichern entstehen neue `runs/<lauf>/vorschau/*.pdf` mit Wasserzeichen
+  „ENTWURF". Fertig? `/nachbessern` aufrufen; Claude prüft die Änderungen, dann QA
+  und Freigabe.
 
 ## Struktur
 ```
@@ -71,7 +102,7 @@ runs/<datum>-<firma>/         Arbeitsverzeichnis pro Lauf (Zwischenstände + fin
   hooks/quality_gate.py       Quality-Gate (PreToolUse: Write/Edit/Bash)
   hooks/freigabe_prompt.py    Freigabe per getipptem "Freigabe" (UserPromptSubmit)
   hooks/gate_lib.py           gemeinsame Gate-Logik (nur Standardbibliothek)
-  scripts/                    Snapshot, Rückschreiben, QA speichern, Rendering, ATS-Check
+  scripts/                    Snapshot, Rückschreiben, QA speichern, Rendering, Vorschau, ATS-Check
   settings.json               Hook-Konfiguration
 tests/                        pytest (fiktive Daten, PDFs entstehen zur Laufzeit)
 pyproject.toml, uv.lock       Python-Abhängigkeiten (uv)

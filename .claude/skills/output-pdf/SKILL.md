@@ -16,11 +16,13 @@ Inputs:
 - optional das Foto aus `kopfdaten.foto` (nur aus `profil/Bilder/`, `.jpg`/`.jpeg`/`.png`;
   rechts oben im Lebenslauf)
 - optional eine Unterschrift `profil/Bilder/Unterschrift.(png|jpg)` (unter dem Gruß)
+- optional `layout.yaml` im Lauf (Layout-Schalter, siehe Skill `nachbessern`)
 
 Outputs (im Run-Verzeichnis):
 - `anschreiben_<firma>.pdf`
 - `lebenslauf_<firma>.pdf`
 - `latex/anschreiben_<firma>.tex`, `latex/lebenslauf_<firma>.tex` (erzeugte Quellen)
+- `04_entwurf_gerendert.md` (Kopie des gerenderten Entwurfs, Vergleichsbasis)
 
 ## Ausführung
 Pfade **ausgeschrieben** übergeben (keine Shell-Variablen): Der Gate-Hook liest
@@ -43,6 +45,9 @@ kompiliert mit LuaLaTeX. Es ändert die Vorlagen nicht und erfindet nichts.
 - `3`: LaTeX-Fehler (Log-Auszug auf stderr). Meist Vorlage oder Installation
   (`lualatex`, `moderncv`): Vorlage korrigieren und neu rendern; der Entwurf bleibt
   unverändert, die Freigabe gilt weiter.
+- `4`: `layout.yaml` fehlerhaft (unbekannter Schalter, Wert außerhalb des Bereichs,
+  Seitenumbruch passt auf keinen oder mehrere Einträge). Datei korrigieren, neu
+  rendern; die Freigabe gilt weiter.
 
 ## Abschluss
 Melde dem Menschen die Pfade der erzeugten PDFs mit dem Hinweis, sie final zu

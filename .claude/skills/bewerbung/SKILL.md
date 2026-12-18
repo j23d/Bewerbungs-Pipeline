@@ -80,7 +80,8 @@ Erkläre dann: „Zum Freigeben tippe **Freigabe** (bei mehreren offenen Läufen
 ### Stufe 6 (nach Freigabe)
 Skill `output-pdf` → `anschreiben_<firma>.pdf`, `lebenslauf_<firma>.pdf`.
 Exit `3` (LaTeX-Fehler): Vorlage/Installation prüfen und neu rendern; der Entwurf
-bleibt unverändert, die Freigabe gilt weiter.
+bleibt unverändert, die Freigabe gilt weiter. Exit `4`: `layout.yaml` fehlerhaft,
+korrigieren und neu rendern.
 
 ### Stufe 7: ATS-Parsing-Check (Warnung-und-Freigabe)
 Skill `ats-check` → `07_ats.json` + `ats_extrakt.txt`. Kein hartes Gate:
@@ -89,11 +90,18 @@ Warnungen deutlich vorlegen; der Mensch entscheidet.
   rendern (Entwurf unverändert → Freigabe bleibt gültig).
 - Inhaltliche Änderungen → zurück zu Stufe 4 (neue QA und Freigabe nötig).
 
+### Nach Abschluss
+Hinweis an den Menschen: Spätere Änderungen gehen mit `/nachbessern` (Skill
+`nachbessern`), ohne den ganzen Lauf zu wiederholen. Wer selbst im Markdown
+nachbessern will, startet die Vorschau:
+`uv run .claude/scripts/vorschau.py --run runs/<lauf> --beobachten --oeffnen`.
+
 ## Zustandsdateien im Run-Verzeichnis
 ```
 stellenanzeige.txt   profil_text.md   01_analyse.md   02_abgleich.md
 03_dialog.md         04_entwurf.md    05_keywords.json
 05_qa_<n>.json       05_qa.json       freigabe.txt (schreibt nur der Freigabe-Hook)
 anschreiben_<firma>.pdf    lebenslauf_<firma>.pdf    latex/*.tex
+04_entwurf_gerendert.md    layout.yaml (optional)    vorschau/ (optional)
 07_ats.json          ats_extrakt.txt
 ```

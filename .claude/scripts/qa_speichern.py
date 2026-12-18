@@ -13,6 +13,8 @@ Regeln:
     oder einem Keyword, das laut 02_abgleich.md belegt ist, im Entwurf aber fehlt.
   * Beide Eingaben muessen zum AKTUELLEN 04_entwurf.md gehoeren (Hash).
   * Max. 3 nicht bestandene Runden; danach Exit 5 = Stop, Bericht an Menschen.
+    Gezaehlt wird seit der letzten bestandenen Runde: Eine spaetere
+    Nachbesserung (Skill 'nachbessern') beginnt mit neuem Kontingent.
 
 Aufruf:
   uv run .claude/scripts/qa_speichern.py --run runs/<lauf> --qa-json <datei|->
@@ -85,6 +87,16 @@ def bisherige_runden(run_dir):
     return sorted(runden, key=lambda r: r[0])
 
 
+def seit_letzter_bestandener(runden):
+    """Anzahl nicht bestandener Runden nach der letzten bestandenen."""
+    n = 0
+    for _, r in reversed(runden):
+        if r.get("bestanden"):
+            break
+        n += 1
+    return n
+
+
 def speichere(run_dir, qa, kw):
     entwurf_sha = gate_lib.entwurf_hash(run_dir)
     findings = list(qa.get("findings", []))
@@ -102,7 +114,7 @@ def speichere(run_dir, qa, kw):
     )
     runden = bisherige_runden(run_dir)
     n = (runden[-1][0] + 1) if runden else 1
-    fehlrunden = sum(1 for _, r in runden if not r.get("bestanden")) + (0 if bestanden else 1)
+    fehlrunden = 0 if bestanden else 1 + seit_letzter_bestandener(runden)
 
     ergebnis = {
         "bestanden": bestanden,

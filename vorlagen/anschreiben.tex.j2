@@ -6,12 +6,13 @@
     Klammern mit Sternchen         Steuerung (if/for)
     Klammern mit Gleichheitszeichen  Kommentar (erscheint nicht im .tex)
   Enthaelt keine personenbezogenen Daten. Layout hier aendern, Inhalte
-  kommen ausschliesslich aus 04_entwurf.md.
+  kommen ausschliesslich aus 04_entwurf.md. Werte in layout.* stammen aus der
+  optionalen layout.yaml des Laufs (Standardwerte in render_pdf.py).
 ========================================================================== =))
-\documentclass[11pt,a4paper]{article}
+\documentclass[((( layout.schriftgroesse )))pt,a4paper]{article}
 \usepackage[ngerman]{babel}
 \usepackage{fontspec}
-\usepackage[a4paper,top=1.5cm,bottom=1.5cm,left=2.5cm,right=2cm]{geometry}
+\usepackage[a4paper,((( layout.raender )))]{geometry}
 \usepackage{xcolor}
 \usepackage{graphicx}
 \usepackage{accsupp}
@@ -25,9 +26,10 @@
 \definecolor{namecolor}{RGB}{56,115,179}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{0.6em}
+\setlength{\parskip}{((( layout.absatzabstand )))}
 
 ((( vulkanier_gruss )))
+((( vorschau )))
 
 \begin{document}
 \sffamily
