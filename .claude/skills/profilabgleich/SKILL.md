@@ -28,7 +28,7 @@ Abschnitte mit „(KEIN TEXT - gilt nicht als Beleg)" belegen nichts.
 Enthält der Snapshot mehrere Lebenslauf-Versionen, vergleiche sie gezielt auf
 **Widersprüche**: abweichende Zeiträume, Jobtitel, Arbeitgeber, Abschlüsse, Noten,
 Kontaktdaten. Für jeden Widerspruch gilt:
-- Ist er in `ergaenzungen.docx` bereits geklärt, gilt diese Fassung, kein Eintrag.
+- Ist er in `ergaenzungen.md` bereits geklärt, gilt diese Fassung, kein Eintrag.
 - Sonst: unter **„Widersprüche (für Stufe 3)"** aufführen, mit beiden Fassungen und
   ihren Quellen. Ein betroffener Punkt zählt **nicht** als belegte Stärke, bis er
   geklärt ist.

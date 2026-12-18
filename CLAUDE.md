@@ -15,7 +15,7 @@ Kompetenzen erfunden, geschätzt oder „plausibel ergänzt".
 
 Jede einzelne Aussage im Anschreiben oder Lebenslauf **muss** ihre Quelle haben in:
 1. dem Masterprofil (Lebenslauf-Versionen in `profil/lebenslauf/`) und den Ergänzungen
-   (`profil/ergaenzungen.docx`), oder
+   (`profil/ergaenzungen.md`), oder
 2. den Nachweisen (`profil/nachweise/*.pdf`), oder
 3. einer Antwort, die der Mensch im sokratischen Lücken-Dialog (Stufe 3)
    ausdrücklich gegeben hat.
@@ -31,9 +31,9 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
   `./profil/lebenslauf.docx` wird weiter gelesen. Keine Version hat automatisch
   Vorrang: **Widersprüche zwischen Versionen** (Zeiträume, Titel, Kontaktdaten …)
   sind Lücken und werden im Lücken-Dialog geklärt; die bestätigte Fassung in
-  `ergaenzungen.docx` ist danach maßgeblich. Kontaktdaten ohne Widerspruch stammen
+  `ergaenzungen.md` ist danach maßgeblich. Kontaktdaten ohne Widerspruch stammen
   aus der neuesten Version.
-- **Ergänzungen:** `./profil/ergaenzungen.docx` — fortgeschriebene, vom Menschen
+- **Ergänzungen:** `./profil/ergaenzungen.md` — fortgeschriebene, vom Menschen
   bestätigte Antworten aus früheren Lücken-Dialogen.
 - **Nachweise:** `./profil/nachweise/*.pdf` — Zeugnisse, Zertifikate. Gescannte PDFs
   werden per OCR gelesen; solche Belege sind mit „(OCR)" markiert, weil OCR Zahlen
@@ -64,7 +64,7 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
    (Stärken & Lücken explizit, belegte Keywords)
 3. **Lücken-Dialog (Human Input)** → `03_dialog.md`
    (sokratische Fragen; jede Formulierung wird vor dem Rückschreiben nach
-   `profil/ergaenzungen.docx` vom Menschen bestätigt; danach Snapshot neu erzeugen)
+   `profil/ergaenzungen.md` vom Menschen bestätigt; danach Snapshot neu erzeugen)
 4. **Erstellung** → `04_entwurf.md`
    (YAML-Kopfdaten + Anschreiben-Text + Lebenslauf-Inhalt + Quellen;
    keyword-orientiert, wahrheitstreu)

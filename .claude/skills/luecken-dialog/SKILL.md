@@ -1,6 +1,6 @@
 ---
 name: luecken-dialog
-description: Stufe 3 der Bewerbungs-Pipeline (Human Input). Führt einen sokratischen Dialog mit dem Menschen zu jeder im Profilabgleich gefundenen Lücke, wartet auf die Antworten und erfindet nichts. Schreibt jede Antwort erst nach ausdrücklicher Bestätigung der Formulierung nach profil/ergaenzungen.docx zurück, damit dieselbe Lücke bei der nächsten Bewerbung nicht erneut abgefragt wird. Nutze diesen Skill nach dem Profilabgleich, wenn Lücken zu klären sind.
+description: Stufe 3 der Bewerbungs-Pipeline (Human Input). Führt einen sokratischen Dialog mit dem Menschen zu jeder im Profilabgleich gefundenen Lücke, wartet auf die Antworten und erfindet nichts. Schreibt jede Antwort erst nach ausdrücklicher Bestätigung der Formulierung nach profil/ergaenzungen.md zurück, damit dieselbe Lücke bei der nächsten Bewerbung nicht erneut abgefragt wird. Nutze diesen Skill nach dem Profilabgleich, wenn Lücken zu klären sind.
 ---
 
 # Stufe 3: Lücken-Dialog (Human-in-the-Loop)
@@ -8,7 +8,7 @@ description: Stufe 3 der Bewerbungs-Pipeline (Human Input). Führt einen sokrati
 Inputs: `02_abgleich.md` (Abschnitte „Teilweise gedeckt", „Lücken" und
 „Widersprüche").
 Outputs: `03_dialog.md` (Frage-Antwort-Protokoll), Fortschreibung von
-`profil/ergaenzungen.docx` und ein neu erzeugter `profil_text.md`. Sprache: Deutsch.
+`profil/ergaenzungen.md` und ein neu erzeugter `profil_text.md`. Sprache: Deutsch.
 
 ## Vorgehen (sokratisch, ehrlich)
 1. Formuliere zu **jeder** Lücke gezielte, offene Fragen, die dem Menschen helfen,
@@ -28,7 +28,7 @@ Outputs: `03_dialog.md` (Frage-Antwort-Protokoll), Fortschreibung von
    als maßgeblich.
 
 ## Bestätigen, dann rückschreiben (Pflicht)
-`ergaenzungen.docx` ist dauerhafte Faktenquelle für **alle** künftigen Läufe. Eine
+`ergaenzungen.md` ist dauerhafte Faktenquelle für **alle** künftigen Läufe. Eine
 falsch formulierte Ergänzung wirkt überall weiter. Deshalb pro geschlossener Lücke:
 
 1. Formuliere die Antwort als knappe, sachliche Aussage, z. B.
@@ -56,7 +56,7 @@ uv run .claude/scripts/append_ergaenzung.py \
 **Antwort (Mensch):** ...
 **Bestätigte Formulierung:** ...
 **Status:** geschlossen / offen
-**In ergaenzungen.docx geschrieben:** ja/nein
+**In ergaenzungen.md geschrieben:** ja/nein
 
 ## [Lücke 2]
 ...

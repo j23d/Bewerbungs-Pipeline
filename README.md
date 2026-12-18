@@ -19,7 +19,7 @@ Die Pipeline legt automatisch ein Run-Verzeichnis an und führt dich durch die S
 1. **Analyse** der Stellenanzeige → Must-haves, Nice-to-haves, Keywords, Ton
 2. **Profilabgleich** → Stärken & Lücken, belegte Keywords
 3. **Lücken-Dialog** (Human Input) → sokratische Fragen; jede Antwort wird dir als
-   Formulierung vorgelegt und erst nach deinem OK nach `profil/ergaenzungen.docx`
+   Formulierung vorgelegt und erst nach deinem OK nach `profil/ergaenzungen.md`
    geschrieben
 4. **Erstellung** → Kopfdaten + Anschreiben + Lebenslauf-Inhalt + Quellenliste
 5. **QA** → gemessene Keyword-Abdeckung (Skript) + Halluzination/Ton/Vollständigkeit
@@ -57,7 +57,7 @@ profil/
   lebenslauf/                 Masterprofil: 1..n Lebenslauf-Versionen ← ablegen
                               (.docx .odt .pages .pdf .txt .md .tex)
   Bilder/                     Bewerbungsfoto (.jpg .png), neuestes wird genutzt ← ablegen
-  ergaenzungen.docx           automatisch fortgeschriebene Dialog-Antworten
+  ergaenzungen.md             automatisch fortgeschriebene Dialog-Antworten
   nachweise/*.pdf             Zeugnisse, Zertifikate                 ← ablegen
 vorlagen/
   anschreiben.dotx            Layout-Vorlage (docxtpl / Jinja-Felder)

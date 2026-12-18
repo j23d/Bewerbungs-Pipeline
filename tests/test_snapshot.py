@@ -167,6 +167,14 @@ def test_snapshot_enthaelt_alle_quellen(tmp_path, run_dir):
     assert warnungen == []
 
 
+def test_ergaenzungen_markdown_wird_gelesen(tmp_path, run_dir):
+    p = profil(tmp_path, mit_ergaenzung=False)
+    (p / "ergaenzungen.md").write_text("**Antwort:** Kotti-Core mitentwickelt\n", encoding="utf-8")
+    inhalt = open(ps.erzeuge(str(run_dir), str(p))[0], encoding="utf-8").read()
+    assert "## Quelle: ergaenzungen.md (Markdown" in inhalt
+    assert "Kotti-Core mitentwickelt" in inhalt
+
+
 def test_alter_ablageort_funktioniert_weiter(tmp_path, run_dir):
     ziel, _ = ps.erzeuge(str(run_dir), str(profil(tmp_path, alt=True)))
     assert "## Quelle: lebenslauf.docx (DOCX" in open(ziel, encoding="utf-8").read()

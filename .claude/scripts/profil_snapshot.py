@@ -4,7 +4,8 @@
 Quellen:
   profil/lebenslauf/*         Lebenslauf-Versionen (mind. eine Pflicht)
   profil/lebenslauf.docx      (alter Ablageort, wird weiter gelesen)
-  profil/ergaenzungen.docx    bestaetigte Ergaenzungen (optional)
+  profil/ergaenzungen.md      bestaetigte Ergaenzungen (optional; alter Ablageort
+                              profil/ergaenzungen.docx wird weiter gelesen)
   profil/nachweise/*.pdf      Zeugnisse, Zertifikate
 
 Unterstuetzte Lebenslauf-Formate: .docx .odt .pages .pdf .txt .md .tex
@@ -22,7 +23,7 @@ aufgelistet (Pfad + Datum), damit Stufe 4 eines im Entwurf waehlen kann.
 
 Mehrere Lebenslauf-Versionen: jede ist eine eigene Quelle mit Aenderungsdatum,
 neueste zuerst. Keine hat automatisch Vorrang. Widersprueche klaert Stufe 3;
-die bestaetigte Fassung in ergaenzungen.docx ist dann massgeblich.
+die bestaetigte Fassung in ergaenzungen.md ist dann massgeblich.
 
 Teure Umwandlungen (OCR, Pages) werden pro Datei-Hash in
 profil/.cache/ gespeichert (gitignored ueber profil/**).
@@ -399,14 +400,19 @@ def erzeuge(run, profil_dir):
         teile += [
             f"**{len(cvs)} Lebenslauf-Versionen** (neueste zuerst). Keine hat automatisch Vorrang:",
             "Widersprueche zwischen Versionen (Zeitraeume, Titel, Kontaktdaten ...) sind Luecken",
-            "fuer Stufe 3. Bereits geklaerte Fassungen stehen in ergaenzungen.docx und sind",
+            "fuer Stufe 3. Bereits geklaerte Fassungen stehen in ergaenzungen.md und sind",
             "massgeblich. Kontaktdaten ohne Widerspruch: aus der neuesten Version.",
             "",
         ]
     teile += cv_teile
-    ergaenzungen = os.path.join(profil_dir, "ergaenzungen.docx")
-    if os.path.isfile(ergaenzungen):
-        teile.append(abschnitt("ergaenzungen.docx", docx_text(ergaenzungen),
+    ergaenzungen_md = os.path.join(profil_dir, "ergaenzungen.md")
+    if os.path.isfile(ergaenzungen_md):
+        with open(ergaenzungen_md, encoding="utf-8") as f:
+            teile.append(abschnitt("ergaenzungen.md", f.read(),
+                                   "Markdown, bestaetigt, massgeblich bei Widerspruechen"))
+    ergaenzungen_docx = os.path.join(profil_dir, "ergaenzungen.docx")
+    if os.path.isfile(ergaenzungen_docx):  # alter Ablageort, wird weiter gelesen
+        teile.append(abschnitt("ergaenzungen.docx", docx_text(ergaenzungen_docx),
                                "DOCX, bestaetigt, massgeblich bei Widerspruechen"))
     for pdf in sorted(glob.glob(os.path.join(profil_dir, "nachweise", "*.pdf"))):
         teil, _ = quelle_lesen(pdf, os.path.relpath(pdf, profil_dir), cache_dir, warnungen)

@@ -30,7 +30,7 @@ Die Keyword-Abdeckung misst ein Skript separat. **Vergib keinen ATS-Score.**
    „(OCR)"-Abschnitten sind zulässig, müssen im `## Quellen`-Abschnitt des Entwurfs
    aber mit „(OCR)" gekennzeichnet sein, sonst Finding `vollstaendigkeit`/`mittel`.
    Bei mehreren Lebenslauf-Versionen: Widersprechen sich die Versionen zu einer
-   Aussage und ist sie in `ergaenzungen.docx` nicht geklärt, ist die Aussage nicht
+   Aussage und ist sie in `ergaenzungen.md` nicht geklärt, ist die Aussage nicht
    belegt (Finding `halluzination`). Geklärte Fassungen in den Ergänzungen gehen vor.
 2. **Stil-/Ton-Konsistenz:** Passt der Ton (Du/Sie, Formalität) zur Analyse? Ist er
    durchgängig?

@@ -36,7 +36,7 @@ Zwischenstand als Datei. Den QA-Stand liefert `05_qa.json` (`runde`, `fehlrunden
 2. **Profilabgleich** (Skill `profilabgleich`, liest `profil_text.md`) → `02_abgleich.md`.
 3. **Lücken-Dialog** (Skill `luecken-dialog`, **Human Input**) → `03_dialog.md`.
    Fragen stellen und **warten**; erfinde nichts. Jede Formulierung vor dem
-   Rückschreiben nach `profil/ergaenzungen.docx` bestätigen lassen.
+   Rückschreiben nach `profil/ergaenzungen.md` bestätigen lassen.
    Danach **Snapshot neu erzeugen** (Befehl wie im Setup).
 4. **Erstellung** (Skill `erstellung`) → `04_entwurf.md` (Front-Matter `kopfdaten`,
    Anschreiben-Text, Lebenslauf, Quellen). Bei Rücksprung: Findings aus `05_qa.json`.

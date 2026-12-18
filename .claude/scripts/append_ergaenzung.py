@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Stufe 3: Schreibt eine im Luecken-Dialog gesicherte Antwort dauerhaft nach
-profil/ergaenzungen.docx zurueck, damit dieselbe Luecke kuenftig nicht erneut
-abgefragt wird.
+profil/ergaenzungen.md zurueck, damit dieselbe Luecke kuenftig nicht erneut
+abgefragt wird. (Der alte Ablageort profil/ergaenzungen.docx wird vom
+Snapshot weiter gelesen, aber nicht mehr beschrieben.)
 
 Nur aufrufen, NACHDEM der Mensch die konkrete Formulierung bestaetigt hat
 (--bestaetigt ist Pflicht und dokumentiert genau das).
@@ -15,10 +16,14 @@ import argparse
 import os
 import sys
 
-from docx import Document
-
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ERG = os.path.join(ROOT, "profil", "ergaenzungen.docx")
+ERG = os.path.join(ROOT, "profil", "ergaenzungen.md")
+
+KOPF = (
+    "# Ergänzungen zum Masterprofil\n\n"
+    "Vom Menschen im Lücken-Dialog (Stufe 3) ausdrücklich bestätigte Angaben.\n"
+    "Maßgeblich bei Widersprüchen zwischen Lebenslauf-Versionen.\n"
+)
 
 
 def main():
@@ -34,14 +39,13 @@ def main():
         sys.exit("FEHLER: Formulierung erst vom Menschen bestaetigen lassen, "
                  "dann mit --bestaetigt aufrufen.")
 
-    doc = Document(ERG) if os.path.exists(ERG) else Document()
-    doc.add_paragraph("")
-    h = doc.add_paragraph()
-    r = h.add_run(f"[{args.datum} | Lauf: {args.lauf}]")
-    r.bold = True
-    doc.add_paragraph(f"Frage: {args.frage}")
-    doc.add_paragraph(f"Antwort: {args.antwort}")
-    doc.save(ERG)
+    neu = not os.path.exists(ERG)
+    with open(ERG, "a", encoding="utf-8") as f:
+        if neu:
+            f.write(KOPF)
+        f.write(f"\n## [{args.datum} | Lauf: {args.lauf}]\n\n")
+        f.write(f"**Frage:** {args.frage.strip()}\n\n")
+        f.write(f"**Antwort:** {args.antwort.strip()}\n")
     print(f"Ergaenzung gespeichert in {ERG}")
 
 

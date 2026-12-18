@@ -23,7 +23,7 @@ behauptet. Im Zweifel: weglassen oder ehrlich als Entwicklungsfeld formulieren.
 
 ## Vorgehen
 0. **Mehrere Lebenslauf-Versionen:** Bei Widersprüchen gilt die bestätigte Fassung
-   aus `ergaenzungen.docx`. Ungeklärte Widersprüche nicht auflösen: Punkt weglassen
+   aus `ergaenzungen.md`. Ungeklärte Widersprüche nicht auflösen: Punkt weglassen
    oder zurück zu Stufe 3.
 1. **Kopfdaten** (Front-Matter): Absender und Kontakt aus dem Snapshot (neueste
    Lebenslauf-Version, sofern nicht in den Ergänzungen anders geklärt); Firmenname
