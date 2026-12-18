@@ -50,7 +50,7 @@ Nur geänderte Schalter eintragen; der Rest bleibt Standard. Dann direkt Schritt
    Skill `erstellung` (Format, Überschriften, Keyword-Schreibweise) gelten.
 3. **Neue Aussage?** Jede neue Tatsache braucht einen Beleg in `profil_text.md`.
    Fehlt er: nachfragen, Formulierung bestätigen lassen, mit
-   `append_ergaenzung.py` zurückschreiben, Snapshot neu erzeugen (wie in Skill
+   `append_addition.py` zurückschreiben, Snapshot neu erzeugen (wie in Skill
    `luecken-dialog`), Quelle unter `## Quellen` eintragen. Nichts erfinden.
 4. Am Ende des Entwurfs den Abschnitt `## Nachbesserungen` führen (wird nicht
    gerendert): `- <Datum>: <was> (Wunsch des Menschen)`.
@@ -59,10 +59,10 @@ Nur geänderte Schalter eintragen; der Rest bleibt Standard. Dann direkt Schritt
 
 ## 3. QA (nur bei Inhalt)
 Wie Stufe 5, vollständig (der isolierte Prüfer sieht nur die drei Dateien):
-1. `uv run .claude/scripts/ats_check.py --modus entwurf --run runs/<lauf>`
+1. `uv run .claude/scripts/ats_check.py --mode draft --run runs/<lauf>`
 2. Subagent `qa-reviewer` mit den Pfaden zu `01_analyse.md`, `04_entwurf.md`,
    `profil_text.md`; Antwort nach `runs/<lauf>/qa_antwort.tmp`.
-3. `uv run .claude/scripts/qa_speichern.py --run runs/<lauf> --qa-json runs/<lauf>/qa_antwort.tmp`
+3. `uv run .claude/scripts/save_qa.py --run runs/<lauf> --qa-json runs/<lauf>/qa_antwort.tmp`
 
 Exit 4 → Findings beheben, QA wiederholen. Gezählt wird seit der letzten
 bestandenen Runde (max. 3), Exit 5 → Stop mit Bericht.
@@ -74,8 +74,8 @@ bestandenen Runde (max. 3), Exit 5 → Stop mit Bericht.
 ## 5. Rendern und prüfen
 ```bash
 uv run .claude/scripts/render_pdf.py \
-  --entwurf runs/<lauf>/04_entwurf.md --firma <firma> --out runs/<lauf>
-uv run .claude/scripts/ats_check.py --modus pdf --run runs/<lauf> --schwelle 75
+  --draft runs/<lauf>/04_entwurf.md --company <firma> --out runs/<lauf>
+uv run .claude/scripts/ats_check.py --mode pdf --run runs/<lauf> --threshold 75
 ```
 Pfade ausgeschrieben (der Gate-Hook liest sie). Exit 4 von `render_pdf.py` =
 `layout.yaml` fehlerhaft: Meldung lesen, Datei korrigieren, erneut rendern.
@@ -85,7 +85,7 @@ Danach PDF-Pfade und ATS-Score melden; den Score mit dem vorherigen vergleichen.
 Wer selbst im Editor nachbessern will (Markdown, kein LaTeX nötig), startet im
 Terminal:
 ```bash
-uv run .claude/scripts/vorschau.py --run runs/<lauf> --beobachten --oeffnen
+uv run .claude/scripts/preview.py --run runs/<lauf> --watch --open
 ```
 Bei jedem Speichern von `04_entwurf.md` oder `layout.yaml` entstehen neue
 `runs/<lauf>/vorschau/anschreiben.pdf` und `lebenslauf.pdf` mit Wasserzeichen

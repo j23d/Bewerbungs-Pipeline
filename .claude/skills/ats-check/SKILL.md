@@ -22,7 +22,7 @@ herausgefiltert und ist kein Problem.
 
 ## Ausführung
 ```bash
-uv run .claude/scripts/ats_check.py --modus pdf --run "<run>" --schwelle 75
+uv run .claude/scripts/ats_check.py --mode pdf --run "<run>" --threshold 75
 ```
 Liest nur `anschreiben_*.pdf` und `lebenslauf_*.pdf` im Run-Verzeichnis (pdftotext,
 ersatzweise pypdf).

@@ -42,7 +42,7 @@ Die Keyword-Abdeckung misst ein Skript separat. **Vergib keinen ATS-Score.**
 ## Bewertungsregel
 - `bestanden: false`, sobald **eine** Halluzination gefunden wird **oder** ein
   Finding der Schwere `hoch` existiert. Sonst `bestanden: true`.
-- `qa_speichern.py` wendet diese Regeln zusätzlich mechanisch an.
+- `save_qa.py` wendet diese Regeln zusätzlich mechanisch an.
 
 ## Ausgabe (NUR dieses JSON, nichts anderes)
 ```json

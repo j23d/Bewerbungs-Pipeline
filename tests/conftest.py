@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Gemeinsame Fixtures. Alle Daten sind fiktiv (Erika Musterfrau);
-DOCX entstehen zur Laufzeit in tmp_path, nichts Binaeres liegt im Repo."""
+"""Shared fixtures. All data is fictitious (Erika Musterfrau); documents are
+created at runtime in tmp_path, nothing binary lives in the repo."""
 import hashlib
 import importlib.util
 import json
@@ -15,7 +15,7 @@ SCRIPTS = os.path.join(ROOT, ".claude", "scripts")
 sys.path.insert(0, HOOKS)
 sys.path.insert(0, SCRIPTS)
 
-ENTWURF = """---
+DRAFT = """---
 kopfdaten:
   absender_name: Erika Musterfrau
   absender_kontakt: |
@@ -56,8 +56,8 @@ Python, Docker, SQL
 """
 
 
-def lade_modul(name, pfad):
-    spec = importlib.util.spec_from_file_location(name, pfad)
+def load_module(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -65,26 +65,26 @@ def lade_modul(name, pfad):
 
 @pytest.fixture
 def run_dir(tmp_path):
-    """Leerer Lauf unter <tmp>/runs/ (Pfad muss 'runs/' enthalten wie im Projekt)."""
+    """Empty run below <tmp>/runs/ (path must contain 'runs/' as in the project)."""
     d = tmp_path / "runs" / "2026-12-04-1200-beispiel-gmbh"
     d.mkdir(parents=True)
-    (d / "04_entwurf.md").write_text(ENTWURF, encoding="utf-8")
+    (d / "04_entwurf.md").write_text(DRAFT, encoding="utf-8")
     return d
 
 
-def sha(pfad):
-    return hashlib.sha256(open(pfad, "rb").read()).hexdigest()
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
 
 
-def setze_qa(run_dir, bestanden=True, hash_=None):
+def set_qa(run_dir, passed=True, hash_=None):
     (run_dir / "05_qa.json").write_text(json.dumps({
-        "bestanden": bestanden,
+        "bestanden": passed,
         "entwurf_sha256": hash_ or sha(run_dir / "04_entwurf.md"),
         "findings": [],
     }), encoding="utf-8")
 
 
-def setze_freigabe(run_dir, hash_=None):
+def set_approval(run_dir, hash_=None):
     (run_dir / "freigabe.txt").write_text(
         f"entwurf_sha256: {hash_ or sha(run_dir / '04_entwurf.md')}\nquelle: test\n",
         encoding="utf-8")

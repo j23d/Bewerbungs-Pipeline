@@ -1,82 +1,82 @@
 ((= ==========================================================================
-  Allgemeine Vorlage: Anschreiben (LaTeX, kompiliert mit LuaLaTeX)
+  Generic template: cover letter (LaTeX, compiled with LuaLaTeX)
 
-  Befuellt von .claude/scripts/render_pdf.py mit Jinja2. Begrenzer:
-    dreifache runde Klammern       Wert einsetzen (kommt LaTeX-escaped an)
-    Klammern mit Sternchen         Steuerung (if/for)
-    Klammern mit Gleichheitszeichen  Kommentar (erscheint nicht im .tex)
-  Enthaelt keine personenbezogenen Daten. Layout hier aendern, Inhalte
-  kommen ausschliesslich aus 04_entwurf.md. Werte in layout.* stammen aus der
-  optionalen layout.yaml des Laufs (Standardwerte in render_pdf.py).
+  Filled by .claude/scripts/render_pdf.py with Jinja2. Delimiters:
+    triple round brackets          insert a value (arrives LaTeX-escaped)
+    brackets with asterisks        control flow (if/for)
+    brackets with equals signs     comment (does not appear in the .tex)
+  Contains no personal data. Change the layout here; content comes only
+  from 04_entwurf.md. Values in layout.* come from the optional layout.yaml
+  of the run (defaults in render_pdf.py).
 ========================================================================== =))
-\documentclass[((( layout.schriftgroesse )))pt,a4paper]{article}
+\documentclass[((( layout.font_size )))pt,a4paper]{article}
 \usepackage[ngerman]{babel}
 \usepackage{fontspec}
-\usepackage[a4paper,((( layout.raender )))]{geometry}
+\usepackage[a4paper,((( layout.margins )))]{geometry}
 \usepackage{xcolor}
 \usepackage{graphicx}
 \usepackage{accsupp}
 \usepackage[hidelinks]{hyperref}
 \hypersetup{
-  pdfauthor   = {((( absender_name )))},
-  pdftitle    = {((( betreff )))},
+  pdfauthor   = {((( sender_name )))},
+  pdftitle    = {((( subject )))},
   pdfsubject  = {Anschreiben},
   pdfcreator  = {LuaLaTeX}}
 
 \definecolor{namecolor}{RGB}{56,115,179}
 \pagestyle{empty}
 \setlength{\parindent}{0pt}
-\setlength{\parskip}{((( layout.absatzabstand )))}
+\setlength{\parskip}{((( layout.parskip )))}
 
-((( vulkanier_gruss )))
-((( vorschau )))
+((( vulcan_salute )))
+((( preview )))
 
 \begin{document}
 \sffamily
 \hfill%
 \begin{minipage}[t]{.6\textwidth}
   \raggedleft
-  {\bfseries\color{namecolor}((( absender_name )))}\\[.35ex]
+  {\bfseries\color{namecolor}((( sender_name )))}\\[.35ex]
   \small\itshape
-  ((( absender_kontakt )))
+  ((( sender_contact )))
 \end{minipage}\par
 \vspace{1em}
 {\color{namecolor}\rule{\textwidth}{.25ex}}\par
 \begin{minipage}[t]{.55\textwidth}
   \raggedright
-  {\tiny ((( ruecksendezeile )))}\par
+  {\tiny ((( return_line )))}\par
   \vspace{.8em}
   \small
-  ((( empfaenger )))
+  ((( recipient )))
 \end{minipage}%
 \hfill%
 \begin{minipage}[t]{.4\textwidth}
   \raggedleft\small
-  ((( ort ))), ((( datum )))
+  ((( place ))), ((( date )))
 \end{minipage}\par
 \vspace{1.5em}
 
-{\bfseries\large\color{namecolor}((( betreff )))}\par
+{\bfseries\large\color{namecolor}((( subject )))}\par
 \vspace{1em}
 
-((( anrede )))\par
+((( salutation )))\par
 
-((( anschreiben_text )))
+((( letter_text )))
 
 \vspace{.5em}
-((( gruss )))\par
-((* if unterschrift *))
-\includegraphics[height=1.4cm]{((( unterschrift )))}\par
+((( closing )))\par
+((* if signature *))
+\includegraphics[height=1.4cm]{((( signature )))}\par
 ((* else *))
 \vspace{1.5em}
 ((* endif *))
-((( absender_name )))
-((* if anlagen *))
+((( sender_name )))
+((* if attachments *))
 
 \vfill
 {\slshape\bfseries Anlagen}\par
 \vspace{-.6em}
-((* for a in anlagen *))
+((* for a in attachments *))
 {\slshape ((( a )))}\par
 \vspace{-.8em}
 ((* endfor *))

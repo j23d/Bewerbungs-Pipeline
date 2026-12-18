@@ -9,6 +9,16 @@ Alle Ausgaben, Zwischenstände, Fragen und finalen Dokumente sind auf **Deutsch*
 **Ausnahme Git:** Commit-Messages, Branch-Namen (z. B. `feature/pipeline-hardening`),
 Tag-Namen sowie PR-Titel und -Beschreibungen sind immer auf **Englisch**.
 
+**Ausnahme Code:** Im Code ist alles **Englisch**: Datei- und Modulnamen von
+Skripten, Hooks und Tests, Funktionen, Klassen, Variablen, Konstanten,
+CLI-Optionen, Jinja-Platzhalter in den Vorlagen, Code-Kommentare und Docstrings.
+Deutsch bleiben nur, was der Mensch sieht oder bearbeitet: Meldungen und
+Ausgaben der Skripte, die Datenordner und Laufdateien (`profil/`, `runs/`,
+`vorlagen/`, `04_entwurf.md`, `freigabe.txt`, `layout.yaml` samt Schaltern,
+YAML-Kopfdaten und JSON-Felder der Laufdateien) sowie die Skills/Befehle
+(`/bewerbung`, `/nachbessern`). Im Code stehen diese deutschen Namen nur als
+String-Konstanten.
+
 ## Wahrheitstreue-Regel (HART, nicht verhandelbar)
 Es werden **NIEMALS** Qualifikationen, Erfahrungen, Zahlen, Titel, Zeiträume oder
 Kompetenzen erfunden, geschätzt oder „plausibel ergänzt".
@@ -39,7 +49,7 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
   werden per OCR gelesen; solche Belege sind mit „(OCR)" markiert, weil OCR Zahlen
   und Daten falsch lesen kann.
 - **Profil-Snapshot:** `runs/<lauf>/profil_text.md` — Textfassung aller drei Quellen,
-  erzeugt von `profil_snapshot.py` bei Laufstart und erneut nach Stufe 3. Stufen 2,
+  erzeugt von `profile_snapshot.py` bei Laufstart und erneut nach Stufe 3. Stufen 2,
   4 und 5 lesen **nur** den Snapshot.
 - **Bewerbungsfoto:** `./profil/Bilder/` (`.jpg`, `.jpeg`, `.png`). Der Snapshot listet
   die Fotos; der Entwurf nennt das gewählte in `kopfdaten.foto` (Standard: neuestes).
@@ -61,7 +71,7 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
   QA noch Freigabe.
 - `04_entwurf_gerendert.md`: Kopie des zuletzt gerenderten Entwurfs
   (Vergleichsbasis für Nachbesserungen).
-- `vorschau/`: Vorschau-PDFs mit Wasserzeichen „ENTWURF" (`vorschau.py`), nicht
+- `vorschau/`: Vorschau-PDFs mit Wasserzeichen „ENTWURF" (`preview.py`), nicht
   versandfähig, ohne Gate.
 - `<firma>` wird kleingeschrieben, ohne Leer-/Sonderzeichen (z. B. `acme-gmbh`).
 - Hilfsskripte laufen mit `uv run .claude/scripts/<skript>.py` (Abhängigkeiten in
@@ -80,9 +90,9 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
    (YAML-Kopfdaten + Anschreiben-Text + Lebenslauf-Inhalt + Quellen;
    keyword-orientiert, wahrheitstreu)
 5. **Qualitätsprüfung** → `05_keywords.json`, `05_qa_<n>.json`, `05_qa.json`
-   (gemessene Keyword-Abdeckung per `ats_check.py --modus entwurf`; inhaltliche
+   (gemessene Keyword-Abdeckung per `ats_check.py --mode draft`; inhaltliche
    Prüfung durch isolierten Subagenten `qa-reviewer`; gespeichert über
-   `qa_speichern.py`, das die Regeln durchsetzt)
+   `save_qa.py`, das die Regeln durchsetzt)
 6. **Output PDF** → LaTeX-Vorlagen füllen, mit LuaLaTeX zu PDF kompilieren
 7. **ATS-Parsing-Check** → `07_ats.json` + `ats_extrakt.txt`
    (liest die fertigen PDFs per Text-Extraktion zurück, misst Abdeckung, meldet
@@ -91,7 +101,7 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 ## Kontrollfluss
 - **Rücksprung-Schleife 5→4:** Fällt die QA durch (`bestanden: false`), geht es
   mit den Findings aus `05_qa.json` zurück zu Stufe 4. Maximal **3** nicht
-  bestandene Runden seit der letzten bestandenen (`qa_speichern.py` zählt anhand
+  bestandene Runden seit der letzten bestandenen (`save_qa.py` zählt anhand
   von `05_qa_<n>.json`), danach Stop mit Bericht an den Menschen.
 - **Nachbessern (Skill `nachbessern`, `/nachbessern`):** Änderungen an einem fertigen
   Lauf ohne die Stufen 1–4. Layout → `layout.yaml`, neu rendern (Freigabe bleibt).
@@ -113,7 +123,7 @@ anderen Zielen (auch über ATS-Score oder Vollständigkeit).
 - **Quality-Gate:** Stufe 6 läuft nur, wenn QA und Freigabe zum aktuellen Entwurf
   passen. Erzwungen durch den Hook `quality_gate.py` (Write/Edit/Bash) **und**
   zusätzlich durch `render_pdf.py` selbst. `05_qa*.json` entsteht nur über
-  `qa_speichern.py`.
+  `save_qa.py`.
 - **ATS-Parsing-Check (Stufe 7, Warnung-und-Freigabe):** kein hartes Gate. Ein
   Score unter Schwelle oder Parsing-Warnungen führen zu einer deutlichen Warnung,
   die der Mensch bewusst übersteuern kann. ATS-Optimierung bedeutet ausschließlich,

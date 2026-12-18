@@ -75,7 +75,7 @@ Dokuments. Wer den nicht versteht, ist eh nicht der richtige Arbeitgeber.
 - **Selbst bearbeiten, ohne LaTeX:** `04_entwurf.md` (Markdown) im Editor öffnen und
   die Vorschau starten:
   ```
-  uv run .claude/scripts/vorschau.py --run runs/<lauf> --beobachten --oeffnen
+  uv run .claude/scripts/preview.py --run runs/<lauf> --watch --open
   ```
   Bei jedem Speichern entstehen neue `runs/<lauf>/vorschau/*.pdf` mit Wasserzeichen
   „ENTWURF". Fertig? `/nachbessern` aufrufen; Claude prüft die Änderungen, dann QA
@@ -100,7 +100,7 @@ runs/<datum>-<firma>/         Arbeitsverzeichnis pro Lauf (Zwischenstände + fin
   skills/                     je Pipeline-Stufe ein Skill (+ Orchestrator 'bewerbung')
   agents/qa-reviewer.md       QA-Subagent (Stufe 5)
   hooks/quality_gate.py       Quality-Gate (PreToolUse: Write/Edit/Bash)
-  hooks/freigabe_prompt.py    Freigabe per getipptem "Freigabe" (UserPromptSubmit)
+  hooks/approval_prompt.py    Freigabe per getipptem "Freigabe" (UserPromptSubmit)
   hooks/gate_lib.py           gemeinsame Gate-Logik (nur Standardbibliothek)
   scripts/                    Snapshot, Rückschreiben, QA speichern, Rendering, Vorschau, ATS-Check
   settings.json               Hook-Konfiguration

@@ -39,13 +39,13 @@ falsch formulierte Ergänzung wirkt überall weiter. Deshalb pro geschlossener L
    (bzw. nach Übernahme der Korrektur) schreiben:
 
 ```bash
-uv run .claude/scripts/append_ergaenzung.py \
-  --datum "<YYYY-MM-DD>" --lauf "<run-verzeichnis>" \
-  --frage "<Frage>" --antwort "<bestätigte Formulierung>" --bestaetigt
+uv run .claude/scripts/append_addition.py \
+  --date "<YYYY-MM-DD>" --run "<run-verzeichnis>" \
+  --question "<Frage>" --answer "<bestätigte Formulierung>" --confirmed
 ```
 
 4. Nach allen Rückschreibungen den Snapshot neu erzeugen:
-   `uv run .claude/scripts/profil_snapshot.py --run <run>`
+   `uv run .claude/scripts/profile_snapshot.py --run <run>`
 
 ## Ausgabeformat (`03_dialog.md`)
 ```markdown

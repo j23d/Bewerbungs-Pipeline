@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/freigabe_prompt.py\""
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/approval_prompt.py\""
           }
         ]
       }

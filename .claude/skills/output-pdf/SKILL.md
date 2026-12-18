@@ -26,10 +26,10 @@ Outputs (im Run-Verzeichnis):
 
 ## Ausführung
 Pfade **ausgeschrieben** übergeben (keine Shell-Variablen): Der Gate-Hook liest
-`--entwurf`/`--out` aus dem Befehl.
+`--draft`/`--out` aus dem Befehl.
 ```bash
 uv run .claude/scripts/render_pdf.py \
-  --entwurf runs/<lauf>/04_entwurf.md --firma <firma> --out runs/<lauf>
+  --draft runs/<lauf>/04_entwurf.md --company <firma> --out runs/<lauf>
 ```
 Das Skript übernimmt alle Werte aus dem Entwurf, escaped sie für LaTeX und
 kompiliert mit LuaLaTeX. Es ändert die Vorlagen nicht und erfindet nichts.

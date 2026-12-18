@@ -21,7 +21,7 @@ Alle Ausgaben auf Deutsch. Skripte immer mit `uv run` aus dem Projekt-Root start
 4. Speichere die Stellenanzeige dort als `stellenanzeige.txt` (bei URL: Inhalt
    abrufen und Text sichern; bei Datei: hineinkopieren).
 5. Erzeuge den Profil-Snapshot:
-   `uv run .claude/scripts/profil_snapshot.py --run <run>` → `profil_text.md`.
+   `uv run .claude/scripts/profile_snapshot.py --run <run>` → `profil_text.md`.
    Exit 1 (kein lesbarer Lebenslauf in `profil/lebenslauf/`): Lauf stoppen und den
    Menschen informieren.
    Warnungen (z. B. Nachweis ohne Text) dem Menschen kurz melden.
@@ -41,16 +41,16 @@ Zwischenstand als Datei. Den QA-Stand liefert `05_qa.json` (`runde`, `fehlrunden
 4. **Erstellung** (Skill `erstellung`) → `04_entwurf.md` (Front-Matter `kopfdaten`,
    Anschreiben-Text, Lebenslauf, Quellen). Bei Rücksprung: Findings aus `05_qa.json`.
 5. **Qualitätsprüfung**, in dieser Reihenfolge:
-   1. `uv run .claude/scripts/ats_check.py --modus entwurf --run <run>` → `05_keywords.json`
+   1. `uv run .claude/scripts/ats_check.py --mode draft --run <run>` → `05_keywords.json`
    2. Subagent `qa-reviewer` (isoliert). Übergib ihm **nur** die Pfade zu
       `01_analyse.md`, `04_entwurf.md` und `profil_text.md`, **nicht** die
       Generierungshistorie. Seine Antwort (JSON) speicherst du in eine temporäre
       Datei, z. B. `<run>/qa_antwort.tmp`.
-   3. `uv run .claude/scripts/qa_speichern.py --run <run> --qa-json <run>/qa_antwort.tmp`
+   3. `uv run .claude/scripts/save_qa.py --run <run> --qa-json <run>/qa_antwort.tmp`
       → `05_qa_<n>.json` + `05_qa.json`. **Niemals** `05_qa*.json` selbst schreiben.
 
 ### QA-Rücksprung-Schleife (5 → 4)
-Auswerten über den Exit-Code von `qa_speichern.py`:
+Auswerten über den Exit-Code von `save_qa.py`:
 - `0` bestanden → weiter zur Freigabe.
 - `4` nicht bestanden → zurück zu Stufe 4 mit den `findings` aus `05_qa.json`,
   dann Stufe 5 komplett erneut.
@@ -94,7 +94,7 @@ Warnungen deutlich vorlegen; der Mensch entscheidet.
 Hinweis an den Menschen: Spätere Änderungen gehen mit `/nachbessern` (Skill
 `nachbessern`), ohne den ganzen Lauf zu wiederholen. Wer selbst im Markdown
 nachbessern will, startet die Vorschau:
-`uv run .claude/scripts/vorschau.py --run runs/<lauf> --beobachten --oeffnen`.
+`uv run .claude/scripts/preview.py --run runs/<lauf> --watch --open`.
 
 ## Zustandsdateien im Run-Verzeichnis
 ```

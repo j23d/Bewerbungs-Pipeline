@@ -1,28 +1,30 @@
 # -*- coding: utf-8 -*-
-"""ATS-Simulator: gemessene (nicht geschaetzte) Keyword-Abdeckung.
+"""ATS simulator: measured (not estimated) keyword coverage.
 
-Zwei Modi:
+Two modes:
 
-  --modus entwurf   (Stufe 5, vor der QA)
-      Misst Must-have-/Keyword-Abdeckung auf 04_entwurf.md (nur die Abschnitte
-      "Anschreiben" und "Lebenslauf"; Front-Matter, Quellen und QA-Notizen
-      zaehlen nicht). Gleicht fehlende Keywords mit 02_abgleich.md ab:
-        belegt_fehlend   -> Keyword ist belegt, fehlt aber im Entwurf
-                            (wird von qa_speichern.py zum Finding -> Schleife 5->4)
-        unbelegt_fehlend -> nur Info fuer den Freigabe-Bericht, NIE erfinden.
-      Schreibt <run>/05_keywords.json. Exit 0.
+  --mode draft   (stage 5, before QA)
+      Measures must-have/keyword coverage on 04_entwurf.md (only the sections
+      "Anschreiben" and "Lebenslauf"; front matter, sources and QA notes do
+      not count). Compares missing keywords with 02_abgleich.md:
+        belegt_fehlend   -> keyword is backed by evidence but missing in the draft
+                            (save_qa.py turns it into a finding -> loop 5->4)
+        unbelegt_fehlend -> info for the approval report only, NEVER invent.
+      Writes <run>/05_keywords.json. Exit 0.
 
-  --modus pdf       (Stufe 7, nach dem Rendern)
-      Liest anschreiben_*.pdf und lebenslauf_*.pdf per Text-Extraktion
-      (pdftotext, sonst pypdf) so zurueck, wie ein ATS parst, misst die
-      Abdeckung und meldet Parsing-Probleme (kein/kaum Text, unlesbare
-      Zeichen, fehlende Standard-Ueberschriften, keine E-Mail im Text). Schreibt <run>/07_ats.json und
-      <run>/ats_extrakt.txt. Exit 0 = ueber Schwelle, 3 = darunter.
-      WARNUNG-UND-FREIGABE: blockiert nie.
+  --mode pdf     (stage 7, after rendering)
+      Reads anschreiben_*.pdf and lebenslauf_*.pdf back via text extraction
+      (pdftotext, otherwise pypdf) the way an ATS parses them, measures the
+      coverage and reports parsing problems (no/little text, unreadable
+      characters, missing standard headings, no e-mail in the text). Writes
+      <run>/07_ats.json and <run>/ats_extrakt.txt. Exit 0 = above threshold,
+      3 = below. WARN-AND-APPROVE: never blocks.
 
-Aufruf:
-  uv run .claude/scripts/ats_check.py --modus entwurf --run runs/<lauf>
-  uv run .claude/scripts/ats_check.py --modus pdf --run runs/<lauf> [--schwelle 75]
+The JSON keys of the output files stay German (user-facing run data).
+
+Usage:
+  uv run .claude/scripts/ats_check.py --mode draft --run runs/<run>
+  uv run .claude/scripts/ats_check.py --mode pdf --run runs/<run> [--threshold 75]
 """
 import argparse
 import hashlib
@@ -34,18 +36,18 @@ import sys
 import unicodedata
 
 # --------------------------------------------------------------------------- #
-# Normalisierung und Matching
+# Normalisation and matching
 # --------------------------------------------------------------------------- #
-UMLAUTE = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss",
+UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss",
                          "Ä": "ae", "Ö": "oe", "Ü": "ue"})
 
 
 def norm(s):
-    s = s.translate(UMLAUTE).lower()
+    s = s.translate(UMLAUTS).lower()
     return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode()
 
 
-# Generische Woerter aus Anforderungen, die nichts ueber die Passung aussagen.
+# Generic (German) words from requirements that say nothing about the fit.
 STOP = {norm(w) for w in """
 oder und sowie eine einen einer eines einem mit der die das den dem des fuer
 als bzw zum zur von vom bei im in an auf aus ihre ihr ihren sie du wir uns
@@ -64,249 +66,249 @@ def term_regex(term):
     t = norm(term).strip()
     if not t:
         return None
-    muster = re.escape(t).replace(r"\ ", r"\s+")
-    # Einfache Flexion (Plural/Kasus) fuer laengere Woerter zulassen.
+    pattern = re.escape(t).replace(r"\ ", r"\s+")
+    # Allow simple inflection (plural/case) for longer words.
     if t[-1].isalpha() and len(t) >= 4:
-        muster += r"(?:e|en|n|s|er|es)?"
-    return re.compile(r"(?<![a-z0-9])" + muster + r"(?![a-z0-9])")
+        pattern += r"(?:e|en|n|s|er|es)?"
+    return re.compile(r"(?<![a-z0-9])" + pattern + r"(?![a-z0-9])")
 
 
-def kommt_vor(term, text_norm):
+def occurs(term, text_norm):
     rx = term_regex(term)
     return bool(rx and rx.search(text_norm))
 
 
-def such_terme(anforderung, keywords):
-    """Liefert (terme, modus). modus 'explizit': ein Treffer genuegt.
-    modus 'fallback': mindestens die Haelfte der Woerter muss vorkommen."""
-    terme = set()
-    for gruppe in re.findall(r"\(([^)]*)\)", anforderung):
-        for t in re.split(r"[,;/]", gruppe):
+def search_terms(requirement, keywords):
+    """Returns (terms, mode). mode 'explizit': one hit is enough.
+    mode 'fallback': at least half of the words must occur."""
+    terms = set()
+    for group in re.findall(r"\(([^)]*)\)", requirement):
+        for t in re.split(r"[,;/]", group):
             if len(t.strip()) >= 2:
-                terme.add(t.strip())
-    basis = re.sub(r"\([^)]*\)", " ", anforderung)
-    for akronym in re.findall(r"(?<![A-Za-z0-9])[A-ZÄÖÜ][A-ZÄÖÜ0-9+#]+(?![A-Za-z0-9])", basis):
-        terme.add(akronym)
-    anf_norm = norm(anforderung)
+                terms.add(t.strip())
+    base = re.sub(r"\([^)]*\)", " ", requirement)
+    for acronym in re.findall(r"(?<![A-Za-z0-9])[A-ZÄÖÜ][A-ZÄÖÜ0-9+#]+(?![A-Za-z0-9])", base):
+        terms.add(acronym)
+    req_norm = norm(requirement)
     for kw in keywords:
-        if kommt_vor(kw, anf_norm):
-            terme.add(kw)
-    if terme:
-        return terme, "explizit"
-    woerter = {w for w in re.findall(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]{4,}", basis)
-               if norm(w) not in STOP}
-    return woerter, "fallback"
+        if occurs(kw, req_norm):
+            terms.add(kw)
+    if terms:
+        return terms, "explizit"
+    words = {w for w in re.findall(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß\-]{4,}", base)
+             if norm(w) not in STOP}
+    return words, "fallback"
 
 
-def bewerte_must_have(anforderung, keywords, text_norm):
-    terme, modus = such_terme(anforderung, keywords)
-    treffer = sorted(t for t in terme if kommt_vor(t, text_norm))
-    if modus == "explizit":
-        abgedeckt = bool(treffer)
+def rate_must_have(requirement, keywords, text_norm):
+    terms, mode = search_terms(requirement, keywords)
+    hits = sorted(t for t in terms if occurs(t, text_norm))
+    if mode == "explizit":
+        covered = bool(hits)
     else:
-        abgedeckt = bool(terme) and len(treffer) >= math.ceil(len(terme) / 2)
-    return {"anforderung": anforderung, "abgedeckt": abgedeckt,
-            "modus": modus, "terme": sorted(terme), "treffer": treffer}
+        covered = bool(terms) and len(hits) >= math.ceil(len(terms) / 2)
+    return {"anforderung": requirement, "abgedeckt": covered,
+            "modus": mode, "terme": sorted(terms), "treffer": hits}
 
 
 # --------------------------------------------------------------------------- #
-# Markdown-Eingaben
+# Markdown inputs
 # --------------------------------------------------------------------------- #
-def abschnitt(md, titel, ebene=None):
-    """Inhalt unter einer Ueberschrift bis zur naechsten gleicher/hoeherer Ebene."""
-    hashes = "#" * ebene if ebene else "#+"
-    m = re.search(rf"^({hashes})\s*{re.escape(titel)}[^\n]*$", md, re.MULTILINE | re.IGNORECASE)
+def section(md, title, level=None):
+    """Content below a heading up to the next heading of the same/higher level."""
+    hashes = "#" * level if level else "#+"
+    m = re.search(rf"^({hashes})\s*{re.escape(title)}[^\n]*$", md, re.MULTILINE | re.IGNORECASE)
     if not m:
         return ""
-    tiefe = len(m.group(1))
+    depth = len(m.group(1))
     rest = md[m.end():]
-    ende = re.search(rf"^#{{1,{tiefe}}}\s", rest, re.MULTILINE)
-    return rest[:ende.start()] if ende else rest
+    end = re.search(rf"^#{{1,{depth}}}\s", rest, re.MULTILINE)
+    return rest[:end.start()] if end else rest
 
 
-def aufzaehlung(block):
+def bullet_list(block):
     items = []
-    for zeile in block.splitlines():
-        zeile = re.sub(r"^\s*(?:\d+\.|[-*])\s*", "", zeile).strip()
-        if zeile and not zeile.startswith("#"):
-            items.append(zeile)
+    for line in block.splitlines():
+        line = re.sub(r"^\s*(?:\d+\.|[-*])\s*", "", line).strip()
+        if line and not line.startswith("#"):
+            items.append(line)
     return items
 
 
-def lies_analyse(md):
-    must = aufzaehlung(abschnitt(md, "Must-haves"))
+def read_analysis(md):
+    must = bullet_list(section(md, "Must-haves"))
     keywords = []
-    for item in aufzaehlung(abschnitt(md, "Keywords")):
+    for item in bullet_list(section(md, "Keywords")):
         keywords.extend(k.strip() for k in re.split(r",|;|\s/\s", item) if k.strip())
     return must, keywords
 
 
-def lies_belegte_keywords(abgleich_md):
-    m = re.search(r"Abgedeckte Keywords:\s*(.*)", abgleich_md, re.IGNORECASE)
+def read_backed_keywords(matching_md):
+    m = re.search(r"Abgedeckte Keywords:\s*(.*)", matching_md, re.IGNORECASE)
     if not m:
         return []
     return [k.strip() for k in re.split(r"[,;]", m.group(1)) if k.strip() and k.strip() != "..."]
 
 
-def entwurf_text(md):
-    """Nur der Text, der spaeter in den Dokumenten steht."""
+def draft_text(md):
+    """Only the text that will later appear in the documents."""
     md = re.sub(r"\A---\n.*?\n---\n", "", md, flags=re.DOTALL)
-    teile = [abschnitt(md, "Anschreiben", 2), abschnitt(md, "Lebenslauf", 2)]
-    return "\n".join(teile)
+    parts = [section(md, "Anschreiben", 2), section(md, "Lebenslauf", 2)]
+    return "\n".join(parts)
 
 
 # --------------------------------------------------------------------------- #
-# Messung
+# Measurement
 # --------------------------------------------------------------------------- #
-def messe(must_haves, keywords, text_norm):
-    mh = [bewerte_must_have(a, keywords, text_norm) for a in must_haves]
-    kw = [{"keyword": k, "gefunden": kommt_vor(k, text_norm)} for k in keywords]
+def measure(must_haves, keywords, text_norm):
+    mh = [rate_must_have(a, keywords, text_norm) for a in must_haves]
+    kw = [{"keyword": k, "gefunden": occurs(k, text_norm)} for k in keywords]
     mh_score = round(100 * sum(r["abgedeckt"] for r in mh) / len(mh)) if mh else 0
     kw_score = round(100 * sum(r["gefunden"] for r in kw) / len(kw)) if kw else 0
-    gesamt = round((2 * mh_score + kw_score) / 3)  # Must-haves doppelt gewichtet
-    return {"ats_score_gemessen": gesamt, "must_have_score": mh_score,
+    total = round((2 * mh_score + kw_score) / 3)  # must-haves weigh double
+    return {"ats_score_gemessen": total, "must_have_score": mh_score,
             "keyword_score": kw_score, "must_haves": mh, "keywords": kw}
 
 
-def lies(pfad):
-    with open(pfad, encoding="utf-8") as f:
+def read(path):
+    with open(path, encoding="utf-8") as f:
         return f.read()
 
 
-def modus_entwurf(run):
-    must, keywords = lies_analyse(lies(os.path.join(run, "01_analyse.md")))
-    belegt = lies_belegte_keywords(lies(os.path.join(run, "02_abgleich.md")))
-    entwurf_pfad = os.path.join(run, "04_entwurf.md")
-    text_norm = norm(entwurf_text(lies(entwurf_pfad)))
-    erg = messe(must, keywords, text_norm)
+def mode_draft(run):
+    must, keywords = read_analysis(read(os.path.join(run, "01_analyse.md")))
+    backed = read_backed_keywords(read(os.path.join(run, "02_abgleich.md")))
+    draft_path = os.path.join(run, "04_entwurf.md")
+    text_norm = norm(draft_text(read(draft_path)))
+    res = measure(must, keywords, text_norm)
 
-    belegt_norm = {norm(b) for b in belegt}
-    fehlend = [r["keyword"] for r in erg["keywords"] if not r["gefunden"]]
-    erg["belegt_fehlend"] = [k for k in fehlend if norm(k) in belegt_norm]
-    erg["unbelegt_fehlend"] = [k for k in fehlend if norm(k) not in belegt_norm]
-    with open(entwurf_pfad, "rb") as f:
-        erg["entwurf_sha256"] = hashlib.sha256(f.read()).hexdigest()
+    backed_norm = {norm(b) for b in backed}
+    missing = [r["keyword"] for r in res["keywords"] if not r["gefunden"]]
+    res["belegt_fehlend"] = [k for k in missing if norm(k) in backed_norm]
+    res["unbelegt_fehlend"] = [k for k in missing if norm(k) not in backed_norm]
+    with open(draft_path, "rb") as f:
+        res["entwurf_sha256"] = hashlib.sha256(f.read()).hexdigest()
 
     with open(os.path.join(run, "05_keywords.json"), "w", encoding="utf-8") as f:
-        json.dump(erg, f, ensure_ascii=False, indent=2)
-    print(f"Keyword-Messung Entwurf: {erg['ats_score_gemessen']}/100 "
-          f"(Must-haves {erg['must_have_score']}%, Keywords {erg['keyword_score']}%)")
-    if erg["belegt_fehlend"]:
-        print("Belegt, aber im Entwurf fehlend: " + ", ".join(erg["belegt_fehlend"]))
-    if erg["unbelegt_fehlend"]:
-        print("Unbelegt fehlend (nur Info, nicht erfinden): " + ", ".join(erg["unbelegt_fehlend"]))
+        json.dump(res, f, ensure_ascii=False, indent=2)
+    print(f"Keyword-Messung Entwurf: {res['ats_score_gemessen']}/100 "
+          f"(Must-haves {res['must_have_score']}%, Keywords {res['keyword_score']}%)")
+    if res["belegt_fehlend"]:
+        print("Belegt, aber im Entwurf fehlend: " + ", ".join(res["belegt_fehlend"]))
+    if res["unbelegt_fehlend"]:
+        print("Unbelegt fehlend (nur Info, nicht erfinden): " + ", ".join(res["unbelegt_fehlend"]))
     return 0
 
 
 # --------------------------------------------------------------------------- #
-# PDF-Extraktion (wie ein ATS parst)
+# PDF extraction (the way an ATS parses)
 # --------------------------------------------------------------------------- #
-STANDARD_UEBERSCHRIFTEN = ["berufserfahrung", "erfahrung", "ausbildung", "kenntnisse",
-                           "skills", "qualifikationen", "kurzprofil", "profil"]
-# Gewollter, unsichtbarer Gruss am Seitenfuss (render_pdf.py, CLAUDE.md):
-# kein Inhalt, kein Parsing-Problem -> aus dem Extrakt entfernt.
-VULKANIER_GRUSS = "\U0001F596 Live Long and Prosper"
-RE_VULKANIER = re.compile(r"^\s*(?:\U0001F596|V)?\s*Live Long and Prosper\s*$", re.MULTILINE)
+STANDARD_HEADINGS = ["berufserfahrung", "erfahrung", "ausbildung", "kenntnisse",
+                     "skills", "qualifikationen", "kurzprofil", "profil"]
+# Intended invisible salute in the page footer (render_pdf.py, CLAUDE.md):
+# not content, not a parsing problem -> removed from the extract.
+VULCAN_SALUTE = "\U0001F596 Live Long and Prosper"
+RE_VULCAN = re.compile(r"^\s*(?:\U0001F596|V)?\s*Live Long and Prosper\s*$", re.MULTILINE)
 RE_FINAL = re.compile(r"^(anschreiben|lebenslauf)_.+\.pdf$", re.IGNORECASE)
-MIN_TEXT = 200  # Zeichen; darunter ist das PDF fuer ein ATS praktisch leer
+MIN_TEXT = 200  # characters; below that the PDF is practically empty for an ATS
 
 
-def pdf_text(pdf_pfad):
-    """Text in Lesereihenfolge wie ein einfacher ATS-Parser (pdftotext, sonst pypdf)."""
+def pdf_text(pdf_path):
+    """Text in reading order like a simple ATS parser (pdftotext, otherwise pypdf)."""
     import shutil
     import subprocess
 
     if shutil.which("pdftotext"):
-        r = subprocess.run(["pdftotext", "-enc", "UTF-8", pdf_pfad, "-"],
+        r = subprocess.run(["pdftotext", "-enc", "UTF-8", pdf_path, "-"],
                            capture_output=True, text=True, errors="replace", timeout=60)
         if r.returncode == 0:
             return r.stdout
-    from pypdf import PdfReader  # erst hier: Modus 'entwurf' braucht kein pypdf
+    from pypdf import PdfReader  # imported here: mode 'draft' does not need pypdf
 
-    return "\n".join(p.extract_text() or "" for p in PdfReader(pdf_pfad).pages)
+    return "\n".join(p.extract_text() or "" for p in PdfReader(pdf_path).pages)
 
 
-def extrahiere(pdf_pfad):
-    """(Text, Risiko-Zone, Warnungen). Ein PDF hat keine eigene Tabellen-/
-    Textbox-Zone; die Risiko-Zone bleibt hier leer."""
-    name = os.path.basename(pdf_pfad)
-    roh = pdf_text(pdf_pfad).replace("\f", "\n")
-    text = RE_VULKANIER.sub("", roh)
+def extract(pdf_path):
+    """(text, risk zone, warnings). A PDF has no separate table/text-box zone;
+    the risk zone stays empty here."""
+    name = os.path.basename(pdf_path)
+    raw = pdf_text(pdf_path).replace("\f", "\n")
+    text = RE_VULCAN.sub("", raw)
     text = "\n".join(z.rstrip() for z in text.splitlines() if z.strip())
-    warnungen = []
+    warnings = []
     if len(text) < MIN_TEXT:
-        warnungen.append(f"{name}: kaum extrahierbarer Text ({len(text)} Zeichen) - "
-                         f"Bild-PDF oder Schrift ohne Unicode-Zuordnung? ATS liest nichts.")
-    if "\ufffd" in text:
-        warnungen.append(f"{name}: unlesbare Zeichen im Extrakt (U+FFFD) - Schrift-/"
-                         f"Kodierungsproblem.")
-    return text, "", warnungen
+        warnings.append(f"{name}: kaum extrahierbarer Text ({len(text)} Zeichen) - "
+                        f"Bild-PDF oder Schrift ohne Unicode-Zuordnung? ATS liest nichts.")
+    if "�" in text:
+        warnings.append(f"{name}: unlesbare Zeichen im Extrakt (U+FFFD) - Schrift-/"
+                        f"Kodierungsproblem.")
+    return text, "", warnings
 
 
-def modus_pdf(run, schwelle):
-    must, keywords = lies_analyse(lies(os.path.join(run, "01_analyse.md")))
-    dateien = sorted(os.path.join(run, f) for f in os.listdir(run) if RE_FINAL.match(f))
-    if not dateien:
+def mode_pdf(run, threshold):
+    must, keywords = read_analysis(read(os.path.join(run, "01_analyse.md")))
+    files = sorted(os.path.join(run, f) for f in os.listdir(run) if RE_FINAL.match(f))
+    if not files:
         print(f"FEHLER: keine anschreiben_*.pdf / lebenslauf_*.pdf in {run}.", file=sys.stderr)
         return 1
 
-    sicher, riskant, warnungen = [], [], []
-    for d in dateien:
-        s, r, w = extrahiere(d)
-        sicher.append(s)
-        riskant.append(r)
-        warnungen.extend(w)
-    sicher_norm = norm("\n".join(sicher))
-    riskant_norm = norm("\n".join(riskant))
-    erg = messe(must, keywords, sicher_norm + "\n" + riskant_norm)
+    safe, risky, warnings = [], [], []
+    for d in files:
+        s, r, w = extract(d)
+        safe.append(s)
+        risky.append(r)
+        warnings.extend(w)
+    safe_norm = norm("\n".join(safe))
+    risky_norm = norm("\n".join(risky))
+    res = measure(must, keywords, safe_norm + "\n" + risky_norm)
 
-    for r in erg["must_haves"]:
+    for r in res["must_haves"]:
         r["nur_in_risikozone"] = bool(r["treffer"]) and not any(
-            kommt_vor(t, sicher_norm) for t in r["treffer"])
+            occurs(t, safe_norm) for t in r["treffer"])
         if r["nur_in_risikozone"]:
-            warnungen.append(f"Must-have '{r['anforderung'][:60]}' nur in Risiko-Zone "
-                             f"- fuer ATS evtl. verloren.")
-    for r in erg["keywords"]:
-        r["nur_in_risikozone"] = r["gefunden"] and not kommt_vor(r["keyword"], sicher_norm)
+            warnings.append(f"Must-have '{r['anforderung'][:60]}' nur in Risiko-Zone "
+                            f"- fuer ATS evtl. verloren.")
+    for r in res["keywords"]:
+        r["nur_in_risikozone"] = r["gefunden"] and not occurs(r["keyword"], safe_norm)
 
-    if not any(kommt_vor(h, sicher_norm) for h in STANDARD_UEBERSCHRIFTEN):
-        warnungen.append("Keine Standard-Ueberschrift (Berufserfahrung/Ausbildung/Kenntnisse ...) "
-                         "im Fliesstext - ATS erkennt die Abschnitte evtl. nicht.")
-    if "@" not in "\n".join(sicher):
-        warnungen.append("Keine E-Mail-Adresse im extrahierten Text - Kontaktdaten evtl. "
-                         "nicht ATS-lesbar.")
+    if not any(occurs(h, safe_norm) for h in STANDARD_HEADINGS):
+        warnings.append("Keine Standard-Ueberschrift (Berufserfahrung/Ausbildung/Kenntnisse ...) "
+                        "im Fliesstext - ATS erkennt die Abschnitte evtl. nicht.")
+    if "@" not in "\n".join(safe):
+        warnings.append("Keine E-Mail-Adresse im extrahierten Text - Kontaktdaten evtl. "
+                        "nicht ATS-lesbar.")
 
     with open(os.path.join(run, "ats_extrakt.txt"), "w", encoding="utf-8") as f:
         f.write("=== ATS-SICHT: extrahierter Text (pdftotext) ===\n")
-        f.write("\n".join(sicher))
+        f.write("\n".join(safe))
         f.write("\n\n=== RISIKO-ZONE ===\n")
-        f.write("\n".join(x for x in riskant if x) or "(keine)")
+        f.write("\n".join(x for x in risky if x) or "(keine)")
 
-    ueber = erg["ats_score_gemessen"] >= schwelle
-    erg.update({"schwelle": schwelle, "ueber_schwelle": ueber, "blockiert": False,
-                "geprueft_dateien": [os.path.basename(d) for d in dateien],
-                "parsing_warnungen": warnungen})
+    above = res["ats_score_gemessen"] >= threshold
+    res.update({"schwelle": threshold, "ueber_schwelle": above, "blockiert": False,
+                "geprueft_dateien": [os.path.basename(d) for d in files],
+                "parsing_warnungen": warnings})
     with open(os.path.join(run, "07_ats.json"), "w", encoding="utf-8") as f:
-        json.dump(erg, f, ensure_ascii=False, indent=2)
+        json.dump(res, f, ensure_ascii=False, indent=2)
 
-    print(f"ATS-Score (gemessen, PDF): {erg['ats_score_gemessen']}/100 (Schwelle {schwelle})")
-    print(f"  Must-haves {erg['must_have_score']}%, Keywords {erg['keyword_score']}%")
-    for w in warnungen:
+    print(f"ATS-Score (gemessen, PDF): {res['ats_score_gemessen']}/100 (Schwelle {threshold})")
+    print(f"  Must-haves {res['must_have_score']}%, Keywords {res['keyword_score']}%")
+    for w in warnings:
         print("  - " + w)
-    if not ueber:
+    if not above:
         print("WARNUNG: unter Schwelle. Blockiert NICHT - der Mensch entscheidet.")
-    return 0 if ueber else 3
+    return 0 if above else 3
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--modus", choices=["entwurf", "pdf"], required=True)
+    ap.add_argument("--mode", choices=["draft", "pdf"], required=True)
     ap.add_argument("--run", required=True)
-    ap.add_argument("--schwelle", type=int, default=75)
+    ap.add_argument("--threshold", type=int, default=75)
     args = ap.parse_args(argv)
-    if args.modus == "entwurf":
-        return modus_entwurf(args.run)
-    return modus_pdf(args.run, args.schwelle)
+    if args.mode == "draft":
+        return mode_draft(args.run)
+    return mode_pdf(args.run, args.threshold)
 
 
 if __name__ == "__main__":

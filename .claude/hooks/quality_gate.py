@@ -1,25 +1,24 @@
 # -*- coding: utf-8 -*-
-"""Quality-Gate + Freigabe-Schutz (PreToolUse; nur Standardbibliothek).
+"""Quality gate + approval protection (PreToolUse; standard library only).
 
-Greift bei Write/Edit/MultiEdit/NotebookEdit und Bash:
+Applies to Write/Edit/MultiEdit/NotebookEdit and Bash:
 
-  * Finale Dokumente (runs/**/anschreiben_*.pdf|.tex, runs/**/lebenslauf_*.pdf|.tex)
-    und jeder Aufruf von render_pdf.py: nur bei bestandener QA UND gueltiger
-    Freigabe fuer den aktuellen 04_entwurf.md (siehe gate_lib.py).
-  * freigabe.txt: darf Claude weder schreiben noch per Bash anfassen. Nur der
-    UserPromptSubmit-Hook freigabe_prompt.py schreibt sie, ausgeloest durch
-    eine vom Menschen GETIPPTE Nachricht.
-  * 05_qa*.json: nicht per Write/Edit; nur ueber .claude/scripts/qa_speichern.py.
+  * Final documents (runs/**/anschreiben_*.pdf|.tex, runs/**/lebenslauf_*.pdf|.tex)
+    and every invocation of render_pdf.py: only with passed QA AND a valid
+    approval for the current 04_entwurf.md (see gate_lib.py).
+  * freigabe.txt: Claude may neither write it nor touch it via Bash. Only the
+    UserPromptSubmit hook approval_prompt.py writes it, triggered by a message
+    TYPED by the human.
+  * 05_qa*.json: not via Write/Edit; only via .claude/scripts/save_qa.py.
 
-Exit 2 = harter Stop (Begruendung auf stderr geht an Claude).
-Fail-closed: Bei unerwartetem Fehler wird blockiert, aber nur, wenn der
-Aufruf gate-relevant aussieht. Alles andere bleibt frei, damit ein defekter
-Hook nicht die Reparatur blockiert.
+Exit 2 = hard stop (reason on stderr is passed to Claude).
+Fail-closed: on an unexpected error the call is blocked, but only if it looks
+gate-relevant. Everything else stays allowed so a broken hook does not block
+its own repair.
 
-Grenze: Der Hook ist eine Leitplanke gegen Versehen und Modell-Drift, keine
-Sandbox. Wer absichtlich verschleiert (z. B. Dateinamen zusammensetzt), kommt
-an einer Mustererkennung vorbei. render_pdf.py prueft das Gate deshalb
-zusaetzlich selbst.
+Limit: the hook is a guard rail against mistakes and model drift, not a
+sandbox. Deliberate obfuscation (e.g. assembling file names) gets past pattern
+matching. render_pdf.py therefore checks the gate itself as well.
 """
 import json
 import os
@@ -30,79 +29,82 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gate_lib  # noqa: E402
 
-RELEVANTE_MUSTER = ("freigabe", "render_pdf", "05_qa", "anschreiben_", "lebenslauf_")
-SCHREIB_MUSTER = (">", "tee ", "cp ", "mv ", "sed -i", "rm ", "truncate", "dd ")
-# Ausfuehrung von render_pdf.py (python/python3/uv run/direkt), nicht blosse
-# Erwaehnung wie in 'git add' oder 'grep'.
-RE_RENDER_AUFRUF = re.compile(
+RELEVANT_PATTERNS = ("freigabe", "approval_prompt", "render_pdf", "05_qa",
+                     "anschreiben_", "lebenslauf_")
+WRITE_PATTERNS = (">", "tee ", "cp ", "mv ", "sed -i", "rm ", "truncate", "dd ")
+# Hook script names (current and former) that Bash must not touch.
+APPROVAL_HOOK_NAMES = ("approval_prompt", "freigabe_prompt")
+# Execution of render_pdf.py (python/python3/uv run/direct), not a mere
+# mention as in 'git add' or 'grep'.
+RE_RENDER_CALL = re.compile(
     r"(?:^|[;&|(]\s*|\s)(?:\S*python3?\s+(?:-\S+\s+)*|uv\s+run\s+(?:-\S+\s+)*|\./|/)"
     r"\S*render_pdf\.py\b")
 
 
-def blockiere(msg):
+def block(msg):
     sys.stderr.write("QUALITY-GATE BLOCKIERT: " + msg + "\n")
     sys.exit(2)
 
 
-def norm(pfad):
-    return pfad.replace("\\", "/")
+def norm(path):
+    return path.replace("\\", "/")
 
 
-def absolut(pfad, cwd):
-    if os.path.isabs(pfad):
-        return pfad
-    return os.path.normpath(os.path.join(cwd or os.getcwd(), pfad))
+def absolute(path, cwd):
+    if os.path.isabs(path):
+        return path
+    return os.path.normpath(os.path.join(cwd or os.getcwd(), path))
 
 
-def pruefe_datei_tool(pfad, cwd):
-    n = norm(pfad)
-    if gate_lib.RE_FREIGABE.search(n):
-        blockiere("freigabe.txt wird ausschliesslich vom Freigabe-Hook geschrieben. "
-                  "Bitte den Menschen, im Chat 'Freigabe' zu tippen.")
+def check_file_tool(path, cwd):
+    n = norm(path)
+    if gate_lib.RE_APPROVAL.search(n):
+        block("freigabe.txt wird ausschliesslich vom Freigabe-Hook geschrieben. "
+              "Bitte den Menschen, im Chat 'Freigabe' zu tippen.")
     if gate_lib.RE_QA.search(n):
-        blockiere("05_qa*.json nicht direkt schreiben. Nutze "
-                  "'uv run .claude/scripts/qa_speichern.py --run <lauf> --qa-json <datei>'.")
+        block("05_qa*.json nicht direkt schreiben. Nutze "
+              "'uv run .claude/scripts/save_qa.py --run <lauf> --qa-json <datei>'.")
     if gate_lib.RE_FINAL.search(n):
-        run_dir = os.path.dirname(absolut(pfad, cwd))
-        fehler = gate_lib.pruefe_gate(run_dir)
-        if fehler:
-            blockiere(" | ".join(fehler))
+        run_dir = os.path.dirname(absolute(path, cwd))
+        errors = gate_lib.check_gate(run_dir)
+        if errors:
+            block(" | ".join(errors))
 
 
-def run_dir_aus_render_aufruf(cmd, cwd):
+def run_dir_from_render_call(cmd, cwd):
     try:
-        teile = shlex.split(cmd)
+        parts = shlex.split(cmd)
     except ValueError:
         return None
-    for flag in ("--entwurf", "--out"):
-        for i, t in enumerate(teile):
-            if t == flag and i + 1 < len(teile):
-                wert = teile[i + 1]
-                pfad = absolut(wert, cwd)
-                return os.path.dirname(pfad) if flag == "--entwurf" else pfad
-            if t.startswith(flag + "="):
-                wert = t.split("=", 1)[1]
-                pfad = absolut(wert, cwd)
-                return os.path.dirname(pfad) if flag == "--entwurf" else pfad
+    for flag in ("--draft", "--out"):
+        for i, t in enumerate(parts):
+            value = None
+            if t == flag and i + 1 < len(parts):
+                value = parts[i + 1]
+            elif t.startswith(flag + "="):
+                value = t.split("=", 1)[1]
+            if value is not None:
+                path = absolute(value, cwd)
+                return os.path.dirname(path) if flag == "--draft" else path
     return None
 
 
-def pruefe_bash(cmd, cwd):
-    if "freigabe.txt" in cmd or "freigabe_prompt" in cmd:
-        blockiere("freigabe.txt bzw. der Freigabe-Hook darf nicht per Bash angefasst "
-                  "werden (auch nicht lesend; zum Lesen das Read-Tool nutzen). "
-                  "Die Freigabe erteilt der Mensch durch Tippen von 'Freigabe' im Chat.")
-    if "05_qa" in cmd and "qa_speichern.py" not in cmd \
-            and any(m in cmd for m in SCHREIB_MUSTER):
-        blockiere("05_qa*.json nicht per Bash veraendern. Nutze qa_speichern.py.")
-    if RE_RENDER_AUFRUF.search(cmd):
-        run_dir = run_dir_aus_render_aufruf(cmd, cwd)
+def check_bash(cmd, cwd):
+    if "freigabe.txt" in cmd or any(n in cmd for n in APPROVAL_HOOK_NAMES):
+        block("freigabe.txt bzw. der Freigabe-Hook darf nicht per Bash angefasst "
+              "werden (auch nicht lesend; zum Lesen das Read-Tool nutzen). "
+              "Die Freigabe erteilt der Mensch durch Tippen von 'Freigabe' im Chat.")
+    if "05_qa" in cmd and "save_qa.py" not in cmd \
+            and any(m in cmd for m in WRITE_PATTERNS):
+        block("05_qa*.json nicht per Bash veraendern. Nutze save_qa.py.")
+    if RE_RENDER_CALL.search(cmd):
+        run_dir = run_dir_from_render_call(cmd, cwd)
         if not run_dir:
-            blockiere("render_pdf.py ohne erkennbares --entwurf/--out aufgerufen; "
-                      "Gate kann nicht geprueft werden.")
-        fehler = gate_lib.pruefe_gate(run_dir)
-        if fehler:
-            blockiere(" | ".join(fehler))
+            block("render_pdf.py ohne erkennbares --draft/--out aufgerufen; "
+                  "Gate kann nicht geprueft werden.")
+        errors = gate_lib.check_gate(run_dir)
+        if errors:
+            block(" | ".join(errors))
 
 
 def main(raw):
@@ -111,22 +113,22 @@ def main(raw):
     ti = payload.get("tool_input") or {}
     cwd = payload.get("cwd") or os.getcwd()
     if tool == "Bash":
-        pruefe_bash(ti.get("command", "") or "", cwd)
+        check_bash(ti.get("command", "") or "", cwd)
     else:
-        pfad = ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or ""
-        if pfad:
-            pruefe_datei_tool(pfad, cwd)
+        path = ti.get("file_path") or ti.get("notebook_path") or ti.get("path") or ""
+        if path:
+            check_file_tool(path, cwd)
     sys.exit(0)
 
 
 if __name__ == "__main__":
-    roh = sys.stdin.read()
+    raw = sys.stdin.read()
     try:
-        main(roh)
+        main(raw)
     except SystemExit:
         raise
-    except Exception as e:  # noqa: BLE001  (fail-closed nur fuer relevante Aufrufe)
-        if any(m in roh for m in RELEVANTE_MUSTER):
-            blockiere(f"Interner Hook-Fehler bei gate-relevantem Aufruf ({e!r}). "
-                      f"Aus Sicherheitsgruenden blockiert.")
+    except Exception as e:  # noqa: BLE001  (fail-closed only for relevant calls)
+        if any(m in raw for m in RELEVANT_PATTERNS):
+            block(f"Interner Hook-Fehler bei gate-relevantem Aufruf ({e!r}). "
+                  f"Aus Sicherheitsgruenden blockiert.")
         sys.exit(0)

@@ -1,39 +1,39 @@
 ((= ==========================================================================
-  Allgemeine Vorlage: Lebenslauf (moderncv, classic/blue; LuaLaTeX)
+  Generic template: CV (moderncv, classic/blue; LuaLaTeX)
 
-  Befuellt von .claude/scripts/render_pdf.py mit Jinja2. Begrenzer:
-    dreifache runde Klammern       Wert einsetzen (kommt LaTeX-escaped an)
-    Klammern mit Sternchen         Steuerung (if/for)
-    Klammern mit Gleichheitszeichen  Kommentar (erscheint nicht im .tex)
-  Abschnittstitel sind ATS-Standardueberschriften (Kurzprofil,
-  Berufserfahrung, Ausbildung, Kenntnisse). Enthaelt keine
-  personenbezogenen Daten; Inhalte kommen ausschliesslich aus 04_entwurf.md.
-  Werte in layout.* stammen aus der optionalen layout.yaml des Laufs
-  (Standardwerte in render_pdf.py); e.umbruch = Seitenumbruch vor dem Eintrag.
+  Filled by .claude/scripts/render_pdf.py with Jinja2. Delimiters:
+    triple round brackets          insert a value (arrives LaTeX-escaped)
+    brackets with asterisks        control flow (if/for)
+    brackets with equals signs     comment (does not appear in the .tex)
+  Section titles are German ATS standard headings (Kurzprofil,
+  Berufserfahrung, Ausbildung, Kenntnisse). Contains no personal data;
+  content comes only from 04_entwurf.md. Values in layout.* come from the
+  optional layout.yaml of the run (defaults in render_pdf.py);
+  e.page_break = page break before the entry.
 ========================================================================== =))
-\documentclass[((( layout.schriftgroesse )))pt,a4paper,sans]{moderncv}
+\documentclass[((( layout.font_size )))pt,a4paper,sans]{moderncv}
 \moderncvstyle{classic}
 \moderncvcolor{blue}
 \usepackage[ngerman]{babel}
-\usepackage[a4paper,scale=((( layout.raender )))]{geometry}
+\usepackage[a4paper,scale=((( layout.scale )))]{geometry}
 \usepackage{accsupp}
 \usepackage{enumitem}
 \setlist[itemize]{topsep=2pt,itemsep=0pt,parsep=0pt,partopsep=0pt}
 \setlength{\hintscolumnwidth}{3.4cm}
 \renewcommand*{\namefont}{\fontsize{30}{36}\mdseries\upshape}
 \renewcommand*{\hintfont}{\small\hyphenpenalty=10000\relax}
-((= Text statt Icons: Icon-Glyphen landen sonst als "Envelope" o. ae. im ATS-Extrakt =))
+((= Text labels instead of icons: icon glyphs end up as "Envelope" etc. in the ATS extract =))
 \renewcommand*{\mobilephonesymbol}{Mobil:~}
 \renewcommand*{\fixedphonesymbol}{Telefon:~}
 \renewcommand*{\emailsymbol}{E-Mail:~}
 \renewcommand*{\homepagesymbol}{Web:~}
 
-\name{((( vorname )))}{((( nachname )))}
+\name{((( first_name )))}{((( last_name )))}
 \title{Lebenslauf}
-((* if adresse *))
-\address{((( adresse[0] )))}{((( adresse[1] )))}{}
+((* if address *))
+\address{((( address[0] )))}{((( address[1] )))}{}
 ((* endif *))
-((* for t in telefon *))
+((* for t in phone *))
 \phone[mobile]{((( t )))}
 ((* endfor *))
 ((* for m in email *))
@@ -42,58 +42,58 @@
 ((* for h in homepage *))
 \homepage{((( h )))}
 ((* endfor *))
-((* if sonstiges *))
-\extrainfo{((( sonstiges )))}
+((* if extra_info *))
+\extrainfo{((( extra_info )))}
 ((* endif *))
-((* if foto *))
-\photo[((( layout.foto_hoehe )))][0pt]{((( foto )))}
+((* if photo *))
+\photo[((( layout.photo_height )))][0pt]{((( photo )))}
 ((* endif *))
 
-((( vulkanier_gruss )))
-((( vorschau )))
+((( vulcan_salute )))
+((( preview )))
 
 \begin{document}
 \makecvtitle
 
-((* if "Kurzprofil" in layout.umbruch_vor *))\clearpage
+((* if "Kurzprofil" in layout.break_before *))\clearpage
 ((* endif *))
 \section{Kurzprofil}
-((* for absatz in kurzprofil *))
-\cvitem[((( layout.eintragsabstand )))]{}{((( absatz )))}
+((* for paragraph in summary *))
+\cvitem[((( layout.entry_spacing )))]{}{((( paragraph )))}
 ((* endfor *))
 
-((* if "Berufserfahrung" in layout.umbruch_vor *))\clearpage
+((* if "Berufserfahrung" in layout.break_before *))\clearpage
 ((* endif *))
 \section{Berufserfahrung}
-((* for e in erfahrung *))
-((* if e.umbruch *))\clearpage
+((* for e in experience *))
+((* if e.page_break *))\clearpage
 ((* endif *))
-\cvitem[((( layout.eintragsabstand )))]{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
+\cvitem[((( layout.entry_spacing )))]{((( e.period )))}{((* if e.title *))\textbf{((( e.title )))}((* endif *))((* if e.title and e.org *))\newline ((* endif *))((( e.org )))((* if e.bullets *))
   \begin{itemize}
-((* for p in e.punkte *))
+((* for p in e.bullets *))
     \item ((( p )))
 ((* endfor *))
   \end{itemize}((* endif *))}
 ((* endfor *))
 
-((* if "Ausbildung" in layout.umbruch_vor *))\clearpage
+((* if "Ausbildung" in layout.break_before *))\clearpage
 ((* endif *))
 \section{Ausbildung}
-((* for e in ausbildung *))
-((* if e.umbruch *))\clearpage
+((* for e in education *))
+((* if e.page_break *))\clearpage
 ((* endif *))
-\cvitem[((( layout.eintragsabstand )))]{((( e.zeit )))}{((* if e.titel *))\textbf{((( e.titel )))}((* endif *))((* if e.titel and e.ort *))\newline ((* endif *))((( e.ort )))((* if e.punkte *))
+\cvitem[((( layout.entry_spacing )))]{((( e.period )))}{((* if e.title *))\textbf{((( e.title )))}((* endif *))((* if e.title and e.org *))\newline ((* endif *))((( e.org )))((* if e.bullets *))
   \begin{itemize}
-((* for p in e.punkte *))
+((* for p in e.bullets *))
     \item ((( p )))
 ((* endfor *))
   \end{itemize}((* endif *))}
 ((* endfor *))
 
-((* if "Kenntnisse" in layout.umbruch_vor *))\clearpage
+((* if "Kenntnisse" in layout.break_before *))\clearpage
 ((* endif *))
 \section{Kenntnisse}
 ((* for s in skills *))
-\cvitem[((( layout.eintragsabstand )))]{((( s.label )))}{((( s.text )))}
+\cvitem[((( layout.entry_spacing )))]{((( s.label )))}{((( s.text )))}
 ((* endfor *))
 \end{document}

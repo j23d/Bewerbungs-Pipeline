@@ -1,38 +1,39 @@
 #!/bin/sh
 # =============================================================================
-#  PII-WAECHTER (pre-commit) — aktive Sperre gegen personenbezogene Daten.
-#  Blockiert den Commit, wenn STAGED Dateien in profil/ (ausser Hinweisdateien),
-#  in runs/ oder mit typischen Dokument-/Bild-Endungen enthalten sind.
-#  Faengt auch 'git add -f' ab, das .gitignore umgeht.
+#  PII GUARD (pre-commit) - active block against personal data.
+#  Blocks the commit if STAGED files are in profil/ (except hint files), in
+#  runs/, or have typical document/image extensions.
+#  Also catches 'git add -f', which bypasses .gitignore.
+#  Messages to the user stay German (see CLAUDE.md).
 # =============================================================================
 
-# Nur bereits gestagte Dateien pruefen.
+# Only check files that are already staged.
 staged=$(git diff --cached --name-only --diff-filter=ACM)
 [ -z "$staged" ] && exit 0
 
-verstoss=""
+violations=""
 while IFS= read -r f; do
   case "$f" in
-    # Erlaubte, unbedenkliche Struktur-/Hinweisdateien (keine PII):
+    # Allowed, harmless structure/hint files (no PII):
     profil/.gitignore|runs/.gitignore|\
     profil/nachweise/HINWEIS.md|profil/*/HINWEIS.md|profil/HINWEIS.md|\
     profil/*/README.md|profil/README.md|\
     .gitkeep|*/.gitkeep) : ;;
-    # Alles andere in profil/ oder runs/ ist tabu:
-    profil/*|runs/*) verstoss="$verstoss\n  $f" ;;
-    # Erlaubte Ausnahme: leere Layout-Vorlagen:
+    # Everything else in profil/ or runs/ is off limits:
+    profil/*|runs/*) violations="$violations\n  $f" ;;
+    # Allowed exception: empty layout templates:
     vorlagen/*.tex.j2) : ;;
-    # Dokument-/Bild-/Tabellenformate ueberall im Baum:
+    # Document/image/spreadsheet formats anywhere in the tree:
     *.docx|*.doc|*.pdf|*.odt|*.rtf|*.xlsx|*.xls|*.csv|*.pages|*.tex|\
-    *.jpg|*.jpeg|*.png|*.gif|*.bmp|*.tif|*.tiff|*.heic) verstoss="$verstoss\n  $f" ;;
+    *.jpg|*.jpeg|*.png|*.gif|*.bmp|*.tif|*.tiff|*.heic) violations="$violations\n  $f" ;;
   esac
 done <<EOF
 $staged
 EOF
 
-if [ -n "$verstoss" ]; then
+if [ -n "$violations" ]; then
   printf "\n\033[31mCOMMIT BLOCKIERT — moegliche personenbezogene Daten (PII):\033[0m"
-  printf "$verstoss\n"
+  printf "$violations\n"
   printf "\nDiese Dateien duerfen nicht ins Repository. Entferne sie aus dem Commit:\n"
   printf "  git restore --staged <datei>\n"
   printf "Wenn eine Datei WIRKLICH unbedenklich ist, gezielt in .gitignore mit '!' freigeben\n"
